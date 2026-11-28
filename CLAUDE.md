@@ -47,6 +47,9 @@ SunnyDay (`sunnyday-web`, `sunnyday-ios`) is reference only.
 6. **Where a lead came from is recorded at the moment of capture.**
 7. **Secrets live only in the host's settings** and Eric's password
    manager. Never in the repo, a screen, a log or a chat.
+   One written exception (Eric, Nov 28, 2026, Build 5): the add-on key
+   is shown once so Eric can copy it, can be replaced at any time from
+   Settings, and is never shown again or written to a log.
 8. **Every workspace has its own AI spend limit.** At the limit the
    agents pause and say so.
 9. **Nothing shared with Oomph Engine or PlainSend.**

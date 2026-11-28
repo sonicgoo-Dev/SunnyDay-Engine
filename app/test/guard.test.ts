@@ -21,6 +21,12 @@ const code = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\
 
 // The only addresses that answer without a session: the host's health
 // check, and sign-in itself. Adding one here is a decision, not a chore.
+//
+// Decided by Eric, Nov 28, 2026 (Build 5): the website door, where the
+// SunnyDay add-on posts a form submission, needs no sign-in and proves
+// itself with the site's private key. It joins this list when Build 5
+// makes it (docs/plans/build-05-lead-capture.md, task 6); it is not here
+// yet because it does not exist yet.
 const OPEN_ADDRESSES = ['routes/healthz.ts', 'routes/api/auth/$.ts']
 // Addresses the browser itself must travel to (the trip to Google and
 // back). Each checks the session in the function it hands the request to.

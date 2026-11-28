@@ -5,6 +5,11 @@ https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ. The build starts once
 Build 4 is ticked in the tracker; until then only this brief, the task
 plan and the notice-email check are done.
 
+Changed by Eric on Nov 28, 2026, after the task plan: the "Done when"
+times (the add-on within a minute, email about 6 minutes), and what
+"Not a lead" does (it closes, it does not delete). The notice-email
+check is answered. See "Notes from the check" at the end.
+
 ## What gets built
 
 A lead arrives by three doors and lands on the Leads tab marked New,
@@ -28,8 +33,12 @@ whichever kind its message fits, or a plain lead.
 
 - A "New lead" alert at the top of Contacts and on the Leads tab: name,
   kind, one line on what they want, where it came from.
-- Open and "Not a lead" on every alert. "Not a lead" removes the person
-  and teaches the filter for her workspace only.
+- Open and "Not a lead" on every alert. "Not a lead" does not delete the
+  person. It moves them to the closed stage "Not a lead" from the Master
+  Plan: gone from the Leads tab, kept, and recoverable if she tapped by
+  mistake. The sender's address is kept as the lesson, and the lesson
+  teaches the filter for her workspace only. Delete for good stays in
+  Build 22.
 - Someone already in Contacts who writes again is never a new lead; the
   email joins their story.
 
@@ -66,16 +75,21 @@ The site moved from SiteGround to Cloudways on Nov 22, 2026. Before
 building, find out whether the four forms' notice emails still arrive in
 her Google mailbox since the move, and tell Eric what is found.
 
+**Answered Nov 28, 2026:** yes. Eric submitted a test Relocation form on
+the live site and its notice arrived in her Google Inbox, not Spam.
+
 ## Done when
 
 - A test submission of each of the four forms on the live site appears
-  as a lead within a minute, with the form's answers on the contact page.
-- A test email from a stranger becomes a lead; a supplier newsletter
-  does not.
+  as a lead within a minute through the add-on, with the form's answers
+  on the contact page.
+- A test email from a stranger becomes a lead, within about 6 minutes; a
+  supplier newsletter does not.
 - With the add-on off, a submission still becomes a lead from its notice
-  email, once only.
+  email, within about 6 minutes, once only.
 - An email from someone with a waiting List Builder card raises no alert.
-- After "Not a lead", the next email from that sender raises no alert.
+- After "Not a lead", the next email from that sender raises no alert,
+  and the person is still there under the closed stage "Not a lead".
 
 ## Rules it keeps
 
@@ -89,3 +103,32 @@ with no written reply is never called unanswered. No new paid service.
 
 Drafted replies, the morning email and Today, follow-up reminders,
 Outlook mailboxes, form plugins other than Fluent Forms.
+
+## Notes from the check (Eric, Nov 28, 2026)
+
+- **The forms had been broken since the move.** Every form on
+  amyhempelrealty.com had been rejecting visitors with "Suspicious
+  activity detected. Form submission blocked" since the Cloudways move
+  on Nov 22. Cause: Cloudways' Varnish cache was serving a six-day-old
+  page, and Fluent Forms' Token Based Spam Protection needs a fresh code
+  in the page.
+- **Fixed Nov 28:** Varnish cache purged, Token Based Spam Protection
+  switched off, Honeypot Security left on.
+- **Pages with forms are cached by Varnish.** The add-on must not depend
+  on anything that expires inside a cached page (no nonce or token baked
+  into the HTML). The build has a test for this.
+- **The site sends mail through the FluentSMTP plugin.**
+- **Other testers' sites may sit behind a page cache too.** The add-on's
+  help page says so.
+
+## Decisions on the task plan (Eric, Nov 28, 2026)
+
+1. The add-on door is within a minute. Email and notice-email leads may
+   take about 6 minutes.
+2. The website door needs no sign-in and proves itself with the site's
+   private key.
+3. A written exception to rule 7: the add-on key is shown once so Eric
+   can copy it, can be replaced at any time from Settings, and is never
+   shown again or written to a log.
+4. "Not a lead" does not delete. It moves the person to the closed stage
+   "Not a lead"; the sender's address is kept as the lesson.

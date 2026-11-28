@@ -23,41 +23,27 @@ real mailbox, no real website and no paid call.
 
 ## The notice-email check (the brief's "check first")
 
-Done Nov 28, 2026, as far as it can be done from outside. **Not yet
-answered.**
+**Answered Nov 28, 2026: the notices still arrive.** Eric submitted a
+test Relocation form on the live site and its notice arrived in her
+Google Inbox, not Spam. The live database was not asked and is not to
+be asked for this.
 
-What was found, from public records only:
+Found on the way (Eric, Nov 28, 2026):
 
-- The site now answers from Cloudways (its own cache header says so).
-- Mail for amyhempelrealty.com is handled by Google, and the domain's
-  list of servers allowed to send mail in its name names **only
-  Google**. The Cloudways server is not on that list.
-- So if the forms send their notice straight from the Cloudways server
-  (the usual WordPress way, and what worked on SiteGround), Google has
-  reason to distrust it: a notice may land in Spam or not arrive.
-  Cloudways also sends no mail at all until a mail service is set up
-  for the server. If instead the site sends through her Google account
-  (a mail add-on in WordPress), the move changed nothing. This cannot be
-  seen from outside.
-- SunnyDay reads the inbox, not Spam. A notice in Spam is invisible to
-  the safety net.
-
-What could not be done: looking in SunnyDay's own record of her mail for
-notices since Nov 22. The tool that asks the live database was refused
-by this session's permission check, and was not worked around.
-
-To settle it, one of (Eric chooses):
-
-1. Allow the one read-only question to the live database (counts and
-   dates of mail from the site's address, before and after Nov 22; no
-   message text).
-2. Eric searches her Google mailbox himself, inbox and Spam, for form
-   notices since Nov 22.
-3. If nobody has filled in a form since the move, neither proves
-   anything: Eric submits one "Test" form and looks for its notice.
-
-If the notices have stopped, fixing the site's outgoing mail is a job on
-the website (Cloudways), outside this repo, and comes before task 7.
+- Every form on amyhempelrealty.com had been rejecting visitors with
+  "Suspicious activity detected. Form submission blocked" since the
+  Cloudways move on Nov 22. Cause: Cloudways' Varnish cache was serving
+  a six-day-old page, and Fluent Forms' Token Based Spam Protection
+  needs a fresh code in the page.
+- Fixed Nov 28: Varnish cache purged, Token Based Spam Protection
+  switched off, Honeypot Security left on.
+- Pages with forms are cached by Varnish. The add-on must not depend on
+  anything that expires inside a cached page (task 13).
+- The site sends mail through the FluentSMTP plugin. Task 7 learns what
+  a notice sent that way looks like from one real notice, with Eric's
+  go-ahead.
+- Other testers' sites may sit behind a page cache too (task 16, the
+  help page).
 
 ## The tables (change 0007)
 
@@ -132,10 +118,10 @@ workspace before it is inside the wall.
   unknown, the signature is wrong, the time is more than five minutes
   off, the message is too big, or one site sends far too many. The
   submission is saved inside the wall, then a job with its id only. The
-  same entry sent twice (a retry) is stored once. **This adds one
-  address to the short list in `app/test/guard.test.ts` that answers
-  without a session; that list says adding one is a decision, so it is
-  shown to Eric by name.**
+  same entry sent twice (a retry) is stored once. This adds one address
+  to the short list in `app/test/guard.test.ts` that answers without a
+  session. Eric decided it on Nov 28, 2026; the decision is written
+  beside that list, and the address joins the list in this task.
 - [ ] 7. **The notice email, tests first** (`shared/src/leads/notice.ts`):
   recognise a form's notice by who sent it and its subject, read the
   submitter's name, email, phone and answers from its text (read, never
@@ -144,14 +130,22 @@ workspace before it is inside the wall.
   second finds the person already known and adds nothing but what is
   missing. Built on made-up notices first; matched to one real notice
   only with Eric's go-ahead.
-- [ ] 8. **The key** (`shared/src/leads/site.ts`): made in Settings by
-  the agent only (never a helper), shown once to copy, stored sealed.
-  Make a new one (the old one stops working), or disconnect.
+- [ ] 8. **The key, tests first** (`shared/src/leads/site.ts`): made in
+  Settings by the agent only (never a helper), stored sealed. The
+  written exception to rule 7: it is shown once so Eric can copy it, can
+  be replaced at any time from Settings (the old one stops working at
+  once), and is never shown again or written to a log. Tests: a second
+  look at Settings does not return it; nothing the door or the worker
+  logs or reports contains it.
 - [ ] 9. **"Not a lead" and Open, tests first**
   (`shared/src/leads/answers.ts`): Open marks the alert seen and goes to
-  the contact page. "Not a lead" removes the person the capture made,
-  keeps the lesson, and the next message from that sender raises
-  nothing. Agent only. Lessons never leave the workspace (a wall test).
+  the contact page. "Not a lead" deletes nothing: it moves the person to the
+  closed stage "Not a lead" on whichever side they came in on (her tap,
+  so the stage rules allow it), which takes them off the Leads tab,
+  writes it in their story, keeps the sender's address as the lesson,
+  and the next message from that sender raises nothing. She can bring
+  them back from the contact page (the stage moves back to New and the
+  lesson is taken away). Agent only. Lessons never leave the workspace (a wall test).
 - [ ] 10. **Worker**: the new job kinds (look at a message, take in a
   submission); a mailbox read queues a look for each new incoming
   message; housekeeping restarts paused looks when the limit allows.
@@ -173,7 +167,13 @@ workspace before it is inside the wall.
   down, giving up after a day; one settings page (paste the key,
   connected or not, last sent). It adds no page, no script for
   visitors, no address SunnyDay could call, and removes its own
-  settings when deleted. The Fluent Forms hook names are checked
+  settings when deleted. **It works from the server side only, after
+  Fluent Forms has saved the submission, so nothing of its own sits in
+  the page: no nonce, no token, no script, nothing that could expire in
+  a cached page.** A test reads the add-on's files and fails if it puts
+  anything into a page or uses a WordPress nonce outside its own
+  settings page; and the local check submits a form from a page copy
+  saved days earlier and still sees the submission sent. The Fluent Forms hook names are checked
   against its current documentation before writing. Tested on a local
   WordPress with Fluent Forms before it goes near the real site.
 - [ ] 14. **Self-check**: all tests, typecheck, build; the screens with
@@ -184,8 +184,13 @@ workspace before it is inside the wall.
   waiting-card sender, and a sender after "Not a lead". The real cost
   per message worked out from the made-up run.
 - [ ] 15. **Fresh reviewer**; fix what it finds.
-- [ ] 16. Help page (`docs/help/new-leads.md`), `CLAUDE.md`,
-  `.env.example`, `render.yaml`, the guard test's list.
+- [ ] 16. Help pages: `docs/help/new-leads.md`, and
+  `docs/help/website-add-on.md` with a line on page caches (a site
+  behind a page cache can show visitors an old copy of a form page; the
+  add-on does not mind, but a form plugin's own token-based spam
+  protection can then block every visitor, as happened on the first
+  tester's site; what to check). `CLAUDE.md`, `.env.example`,
+  `render.yaml`.
 - [ ] 17. **Show Eric**, and stop.
 
 After Eric's go-ahead, in this order, each its own yes:
@@ -198,7 +203,9 @@ After Eric's go-ahead, in this order, each its own yes:
   SunnyDay key in Settings and pastes it into the add-on himself.
 - [ ] 20. Eric submits the four "Test" forms. Then Claude Code removes
   the test leads from SunnyDay and gives Eric the steps to clear the
-  test entries in Fluent Forms.
+  test entries in Fluent Forms. Since "Not a lead" no longer deletes,
+  removing the test leads is a one-time clean-up of those named "Test"
+  people only, run on Eric's yes.
 - [ ] 21. Switch the Lead Spotter on for the first tester's real mail.
 - [ ] 22. Tracker ticked when the "Done when" passes.
 
@@ -218,22 +225,25 @@ After Eric's go-ahead, in this order, each its own yes:
 8. Mail from before switch-on being looked at.
 9. The add-on doing anything on the site beyond sending a submission.
 
-## To settle with Eric before the build starts
+## Settled by Eric (Nov 28, 2026)
 
-1. **The notice-email check** above is not answered yet.
-2. **"Within a minute" is the add-on's promise.** A mailbox is read
-   every 5 minutes, so a lead that comes by email or by notice email can
-   take up to about 6 minutes. Reading more often is possible but is its
-   own decision.
-3. **The key is shown on a screen once** so Eric can copy it. Rule 7
-   says no secret on a screen; this one belongs to her workspace, not to
-   the host, and the brief asks for it. Named here so it is a decision
-   and not a quiet workaround.
-4. **"Not a lead" removes for good** the contact that capture made (the
-   brief's word is "removes"), not "put away". Her mail is untouched and
-   the sender's address is kept as the lesson. Delete for good was
-   otherwise planned for Build 22.
-5. **A notice in Spam is never seen**, because only the inbox is read.
+1. **The notice-email check** is answered: the notices arrive.
+2. **Times.** The add-on door is within a minute. A mailbox is read
+   every 5 minutes, so a lead by email or by notice email may take about
+   6 minutes. The brief's "Done when" now says so.
+3. **The website door needs no sign-in** and proves itself with the
+   site's private key. Recorded where `app/test/guard.test.ts` lists
+   such addresses.
+4. **A written exception to rule 7**, now in `CLAUDE.md`: the add-on key
+   is shown once so Eric can copy it, can be replaced at any time from
+   Settings, and is never shown again or written to a log.
+5. **"Not a lead" does not delete.** It moves the person to the closed
+   stage "Not a lead": gone from the Leads tab, kept, and recoverable.
+   The sender's address is kept as the lesson. Delete for good stays in
+   Build 22.
+
+Still true, and accepted as it stands: only the inbox is read, so a
+notice that ever lands in Spam is not seen.
 
 ## To verify by Eric, not provable here
 
