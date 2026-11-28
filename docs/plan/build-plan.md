@@ -308,6 +308,10 @@ duplicate: the card links to that contact and leaves the list (live Nov
 one contact; revisit after the test group starts. Build 4 stays unticked
 until its "Done when" test passes on her real mail.
 
+**Build 5 brief (Nov 28, 2026):** approved by Eric,
+[brief here](https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ). The
+build starts once Build 4 is ticked.
+
 ## Still needed, from whom, by which build
 
 | Needed | From | By build |
