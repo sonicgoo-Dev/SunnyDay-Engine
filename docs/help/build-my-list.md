@@ -22,6 +22,9 @@ It is the card at the top of **Contacts**.
 You see ten people at a time. Each card says who they are, what SunnyDay
 thinks they are, and one line on why.
 
+The people you wrote with most recently come first. Each card shows the
+date of the last email with that person, whichever of you sent it.
+
 - **Yes** adds them as suggested.
 - **Change** lets you fix the name, the kind, buyer or seller, the stage,
   how they found you, and which details to keep.

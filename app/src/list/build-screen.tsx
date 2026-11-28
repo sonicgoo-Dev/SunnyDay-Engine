@@ -1,6 +1,7 @@
-// The confirm page of List Builder. Ten people at a time, the surest
-// first. Each card shows who List Builder thinks they are, one line of why,
-// and each detail it found with where it came from. Yes, No or Change.
+// The confirm page of List Builder. Ten people at a time, the most recent
+// first (by the last email with each). Each card shows when that was, who
+// List Builder thinks they are, one line of why, and each detail it found
+// with where it came from. Yes, No or Change.
 // Nothing here becomes a contact without her own tap.
 import { Link, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
@@ -23,6 +24,7 @@ import {
   cardNeeds,
   clientStagesFor,
   defaultsFor,
+  lastEmailLine,
   withoutPhotos,
   yesInput,
   type CardNeed,
@@ -153,7 +155,7 @@ function Cards({ first, left, status, onMore }: { first: CardView[]; left: numbe
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        {people(left)} left{status.run ? `, from your mail of ${span(status.run.fromAt, status.run.toAt)}` : ''}. The surest come first.
+        {people(left)} left{status.run ? `, from your mail of ${span(status.run.fromAt, status.run.toAt)}` : ''}. The most recent come first.
       </p>
       {batch.map((c) => (
         <PersonCard key={c.id} card={c} canChange={status.canChange} onAnswered={() => answered([c.id])} />
@@ -211,6 +213,7 @@ function PersonCard({ card, canChange, onAnswered }: { card: CardView; canChange
       <div className="flex flex-col gap-0.5">
         <h2 className="text-lg font-medium break-words">{card.name ?? card.emails[0] ?? 'No name found'}</h2>
         {card.name && card.emails.length > 0 && <p className="text-sm break-all text-muted-foreground">{card.emails.join(', ')}</p>}
+        {lastEmailLine(card.lastAt) && <p className="text-sm text-muted-foreground">{lastEmailLine(card.lastAt)}</p>}
       </div>
       <p className="font-semibold">
         {KIND_NAMES[card.kind]}

@@ -375,14 +375,20 @@ export type ListPage =
   | { view: 'ticks'; people: TickRow[]; left: number }
   | { view: 'not'; people: NotRow[]; total: number }
 
-const SURE_ORDER = sql`case ${listPerson.proposal}->>'sure' when 'high' then 0 when 'medium' then 1 else 2 end`
+/**
+ * The order of the waiting cards (Eric, Nov 28, 2026): by the newest
+ * message with each person, either way, newest first. Someone with no mail
+ * at all comes last. Two people whose newest is the very same message (one
+ * she sent to both) go by name, so the order is the same every time.
+ */
+const NEWEST_FIRST = [sql`${listPerson.lastAt} desc nulls last`, asc(sql`lower(coalesce(${listPerson.name}, ''))`), asc(listPerson.id)]
 
 /** One page of what waits for her: ten cards, the "add this detail?" cards, the tick list, or "Not contacts". */
 export async function listPage(db: Db, workspaceId: string, view: 'cards' | 'details' | 'ticks' | 'not', q?: string): Promise<ListPage> {
   return inWorkspace(db, workspaceId, async (tx) => {
     if (view === 'cards') {
-      // The surest first; then those she has written to most; then the most recent.
-      const rows = await tx.select().from(listPerson).where(isCard).orderBy(SURE_ORDER, desc(listPerson.outCount), desc(listPerson.lastAt), asc(listPerson.id)).limit(PAGE_SIZE)
+      // Only those still waiting: an answered card is never among them, so it is never shown again.
+      const rows = await tx.select().from(listPerson).where(isCard).orderBy(...NEWEST_FIRST).limit(PAGE_SIZE)
       return { view, cards: rows.map((p) => cardOf(p)), left: await cardsWaiting(tx) }
     }
     if (view === 'details') return { view, people: await detailCards(tx) }

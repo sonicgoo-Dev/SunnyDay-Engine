@@ -152,6 +152,27 @@ usual names (Sent, Sent Items, Sent Messages, Sent Mail). A server with
 no sent folder is simply read without one. To verify on the real olypen
 server: that its sent folder is found.
 
+## The order of the cards (Eric, Nov 28, 2026)
+
+Branch `list-cards-newest-first`. The waiting cards now come by the date
+of the newest message with each person, either way, newest first; before,
+the surest came first, then those she had written to most. Each card
+shows that date ("Last email Nov 9, 2026"). Batches of ten, and "an
+answered card is never shown again", are as they were, now each with its
+own test.
+
+- Two people whose newest message is the very same one (she wrote to
+  both) go by name, so the order never shuffles. Someone with no mail at
+  all (moved in from "Not contacts" out of her phone) comes last.
+- The date is shown by the Pacific calendar (`HOME_TIME_ZONE` in
+  `shared/src/list/rules.ts`), so an evening email is not shown as the
+  next day. One place to change when an agent elsewhere joins.
+- Known and left, for Eric to decide: a person added by hand while their
+  card still waits is not matched to that card. The card stays, and a Yes
+  on it makes a second contact for the same person. Also left: "from an
+  email on ..." beside a detail still goes by the world's clock, so it can
+  read one day late for an evening email.
+
 The everyday five-minute read of the second mailbox reads its sent folder
 too (Eric, Nov 18, 2026), so her replies from that address show in each
 person's story. Each folder keeps its own place. This changes Build 2's

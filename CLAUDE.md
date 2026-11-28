@@ -155,6 +155,9 @@ State the server keeps (database pool, ready flag) hangs off one
   `think.ts` the AI look, `confirm.ts` her answers, `vcard.ts` the phone
   file), `shared/src/ai/claude.ts`, `app/src/list/`. The card sits at the
   top of Contacts; the confirm page is `/contacts/build`.
+- **The waiting cards come newest first** (Eric, Nov 28, 2026): by the
+  last email with each person, either way; the date is on the card, by
+  the Pacific calendar (`HOME_TIME_ZONE`, `rules.ts`).
 - **Only her tap reads a year** (`startYear`): one year at a time, never
   more than five, never a new year while one is working or cards wait.
 - **Only `confirm.ts` makes a contact from a proposal**, through the same

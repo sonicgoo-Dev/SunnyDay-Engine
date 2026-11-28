@@ -88,6 +88,23 @@ export function sourceLine(s: { from: 'email' | 'google' | 'phone'; at?: string 
   return m ? `from an email on ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : 'from an email'
 }
 
+/**
+ * The calendar a date on a card is read by. Every agent so far works on the
+ * Olympic Peninsula, so an email sent at five in the evening is shown on
+ * that day, not the next one (which it already is by the world's clock).
+ * One place to change when a workspace elsewhere joins.
+ */
+export const HOME_TIME_ZONE = 'America/Los_Angeles'
+const dayThere = new Intl.DateTimeFormat('en-US', { timeZone: HOME_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric' })
+
+/** "Last email Nov 9, 2026": the newest message with this person, either way. Empty when they were not found in mail. */
+export function lastEmailLine(lastAt: string | null): string {
+  const at = lastAt ? new Date(lastAt) : null
+  if (!at || Number.isNaN(at.getTime())) return ''
+  const part = (type: string) => Number(dayThere.formatToParts(at).find((p) => p.type === type)?.value)
+  return `Last email ${MONTHS[part('month') - 1]} ${part('day')}, ${part('year')}`
+}
+
 /** A detail's value, checked for its kind. Null when it is not a usable value (so it is never shown or saved). */
 export function cleanDetail(kind: DetailKind, value: string): string | null {
   const v = value.replace(/\s+/g, ' ').trim()

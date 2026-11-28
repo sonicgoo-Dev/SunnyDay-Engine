@@ -14,7 +14,7 @@ import { aiSpend, contact, job, listMail, listPerson, listRun, mailMessage, work
 import { inWorkspace } from '../src/db/workspace.js'
 import { addTicked, keepDetails, listPage, listStatus, pullOut, sayNo, sayYes, yesToAll } from '../src/list/confirm.js'
 import { PeopleBook, takeInPeople } from '../src/list/people.js'
-import { cardNeeds, clientStagesFor, defaultsFor, looksAutomated, minutesFor, phoneKey, sourceLine, stageIn, withoutPhotos, yesInput, type CardView } from '../src/list/rules.js'
+import { PAGE_SIZE, cardNeeds, clientStagesFor, defaultsFor, lastEmailLine, looksAutomated, minutesFor, phoneKey, sourceLine, stageIn, withoutPhotos, yesInput, type CardView } from '../src/list/rules.js'
 import { GOOGLE_PART, ListRefused, readRunPage, readRunPeople, startYear, type ListDeps } from '../src/list/runs.js'
 import { isMachine, recipientsIn, sortRun } from '../src/list/sort.js'
 import { betterName, holdToTheMail, pickMessages, resumePausedRuns, thinkBatch } from '../src/list/think.js'
@@ -225,6 +225,15 @@ describe('the rules', () => {
     expect(phoneKey('+1 (360) 555-0142')).toBe(phoneKey('360.555.0142'))
   })
 
+  it('says when the last email was, by the calendar where she works, and nothing when there was no mail', () => {
+    expect(lastEmailLine('2026-11-09T20:15:00.000Z')).toBe('Last email Nov 9, 2026')
+    // Five in the evening in Port Angeles is already the next day by the world's clock: her own day is shown.
+    expect(lastEmailLine('2026-11-10T01:00:00.000Z')).toBe('Last email Nov 9, 2026')
+    expect(lastEmailLine('2026-07-04T06:59:00.000Z')).toBe('Last email Jul 3, 2026')
+    expect(lastEmailLine(null)).toBe('')
+    expect(lastEmailLine('not a date')).toBe('')
+  })
+
   it('a message is cut down to its own words: no quoted reply, no markup, never long', () => {
     expect(tidyMailText('Who was the inspector?\n\nOn Mon, Mar 3, 2025, Amy wrote:\n> secret 360-555-9999')).toBe('Who was the inspector?')
     expect(htmlToText('<p>Hello&nbsp;there</p><style>p{}</style><blockquote>old</blockquote>').replace(/\s+/g, ' ').trim()).toBe('Hello there')
@@ -414,13 +423,16 @@ describe('the first year', () => {
     expect(spent.every((s) => s.agent === 'list_builder')).toBe(true)
   })
 
-  it('shows her how big the job is, the surest first, each detail with where it came from', async () => {
+  it('shows her how big the job is, the most recent first, each detail with where it came from', async () => {
     const status = await listStatus(db, a)
     expect(status).toMatchObject({ cards: 4, ticks: 1, notContacts: 3, yearsRead: 1, canGoBack: false, hasMailbox: true, contactsMissing: false })
     expect(status.run).toMatchObject({ year: 1, status: 'ready', messagesRead: 13, toLook: 5, looked: 5 })
     const page = await cards()
-    expect(page.cards.map((c) => c.name)).toEqual(['Pat Buyer', 'Lee Lender', 'Dana Now', 'Quinn Old'])
-    const pat = page.cards[0]!
+    // By the last message with each person, newest first, whichever way it went. Dana and Pat share their newest
+    // (one message she sent to both), so they go by name; Quinn's is her reply from the old address; Lee's is oldest.
+    expect(page.cards.map((c) => c.name)).toEqual(['Dana Now', 'Pat Buyer', 'Quinn Old', 'Lee Lender'])
+    expect(page.cards.map((c) => c.lastAt)).toEqual([daysAgo(9), daysAgo(9), daysAgo(49), daysAgo(99)].map((ms) => new Date(ms).toISOString()))
+    const pat = page.cards[1]!
     expect(pat).toMatchObject({ kind: 'past_client', side: 'buyer', why: 'Bought a home on Elm Street with you.', inGoogle: true, inMail: true })
     // From Google Contacts and from her mail, as one person; the made-up number and the one from another year are not there.
     expect(pat.details).toEqual([
@@ -428,14 +440,14 @@ describe('the first year', () => {
       { id: expect.any(String), kind: 'address', value: '12 Cedar Lane, Sequim, WA 98382', label: null, line: 'from an email on May 2, 2026' },
     ])
     // Words in an email cannot steer it: the planted number was shown, so it is offered, but only as a detail she can see and refuse.
-    expect(page.cards[2]).toMatchObject({ kind: 'client', name: 'Dana Now' })
+    expect(page.cards[0]).toMatchObject({ kind: 'client', name: 'Dana Now' })
   })
 })
 
 describe('her answers', () => {
   it('Yes makes the contact through the same rules as Add by hand, and records where everything came from', async () => {
     const page = await cards()
-    const pat = page.cards[0]!
+    const pat = page.cards.find((c) => c.name === 'Pat Buyer')!
     const { contactId } = await sayYes(db, a, defaultsFor(pat), 'user-1')
     const c = (await getContact(db, a, contactId))!
     expect(c).toMatchObject({ fullName: 'Pat Buyer', buyerStage: 'Past client', sellerStage: null, homeAddress: '12 Cedar Lane, Sequim, WA 98382' })
@@ -472,9 +484,9 @@ describe('her answers', () => {
 
   it('"Yes to all ten" saves the cards that are complete and leaves the rest for her', async () => {
     const page = await cards()
-    expect(page.cards.map((c) => c.name)).toEqual(['Lee Lender', 'Quinn Old'])
-    await inWorkspace(db, a, (tx) => tx.update(listPerson).set({ proposal: { ...UNSURE, why: 'x' } }).where(eq(listPerson.id, page.cards[1]!.id)))
-    expect(await yesToAll(db, a, page.cards.map((c) => c.id), 'user-1')).toEqual({ added: 1, left: 1, addedIds: [page.cards[0]!.id] })
+    expect(page.cards.map((c) => c.name)).toEqual(['Quinn Old', 'Lee Lender'])
+    await inWorkspace(db, a, (tx) => tx.update(listPerson).set({ proposal: { ...UNSURE, why: 'x' } }).where(eq(listPerson.id, page.cards[0]!.id)))
+    expect(await yesToAll(db, a, page.cards.map((c) => c.id), 'user-1')).toEqual({ added: 1, left: 1, addedIds: [page.cards[1]!.id] })
     const lee = (await listContacts(db, a, { tab: 'business' }))[0]!
     expect(lee).toMatchObject({ fullName: 'Lee Lender', business: true, company: 'First Bank', businessRole: 'lender' })
     expect((await cards()).cards.map((c) => c.name)).toEqual(['Quinn Old'])
@@ -668,6 +680,65 @@ describe('going back another year', () => {
 })
 
 // ---- Held by reading the code itself --------------------------------------------
+
+describe('the order of the cards', () => {
+  let c = ''
+  const proposal = (sure: 'high' | 'medium' | 'low') => ({ kind: 'lead' as const, side: 'buyer' as const, businessRole: null, company: null, why: 'Asked about a home.', sure, foundBy: null, foundByOther: null })
+  const names = async () => (await cards(c)).cards.map((x) => x.name)
+  // Thirteen people. The older the last email, the surer the AI and the more she wrote: the old order, upside down.
+  const dated = Array.from({ length: 13 }, (_, i) => ({ name: `Person ${String(i + 1).padStart(2, '0')}`, email: `person${i + 1}@example.com`, lastAt: new Date(daysAgo(i + 1)), outCount: i, sure: i < 4 ? ('low' as const) : i < 8 ? ('medium' as const) : ('high' as const) }))
+
+  beforeAll(async () => {
+    c = (await db.insert(workspace).values({ name: 'List C' }).returning({ id: workspace.id }))[0]!.id
+    await inWorkspace(db, c, (tx) =>
+      tx.insert(listPerson).values([
+        ...dated.map((p) => ({ workspaceId: c, name: p.name, emails: [p.email], inMail: true, inCount: 1, outCount: p.outCount, firstAt: new Date(daysAgo(300)), lastAt: p.lastAt, state: 'proposed' as const, proposal: proposal(p.sure) })),
+        // Found in her phone only, then moved to her list: no mail, so no date. The AI is sure of this one, and it still comes last.
+        { workspaceId: c, name: 'Nora Nomail', phoneDigits: ['3605550123'], inPhone: true, state: 'proposed' as const, proposal: proposal('high') },
+      ]),
+    )
+  })
+
+  it('newest last email first, ten at a time, however sure the AI is and however much she wrote', async () => {
+    const page = await cards(c)
+    expect(page.cards).toHaveLength(PAGE_SIZE)
+    expect(page.left).toBe(14)
+    expect(page.cards.map((x) => x.name)).toEqual(dated.slice(0, 10).map((p) => p.name))
+    expect(page.cards[0]).toMatchObject({ lastAt: new Date(daysAgo(1)).toISOString(), sure: 'low' })
+  })
+
+  it('an answered card keeps its answer and is never shown again; the next ten carry on from there', async () => {
+    const first = (await cards(c)).cards
+    const { contactId } = await sayYes(db, c, defaultsFor(first[0]!), 'user-1')
+    await sayNo(db, c, first[1]!.id)
+    for (const x of first.slice(2)) await sayNo(db, c, x.id)
+    // "Keep going": the three older ones, then the one with no mail at all. Nobody from the first ten.
+    const next = await cards(c)
+    expect(next.cards.map((x) => x.name)).toEqual(['Person 11', 'Person 12', 'Person 13', 'Nora Nomail'])
+    expect(next.left).toBe(4)
+    expect(next.cards[3]).toMatchObject({ lastAt: null })
+    // Her answers stand as she gave them.
+    const rows = await people(c)
+    expect(rows.find((p) => p.name === 'Person 01')).toMatchObject({ state: 'yes', contactId })
+    expect(rows.filter((p) => p.state === 'no').map((p) => p.name).sort()).toEqual(dated.slice(1, 10).map((p) => p.name))
+    expect((await contactsOf(c)).map((x) => x.fullName)).toEqual(['Person 01'])
+    await expect(sayYes(db, c, defaultsFor(first[1]!), 'user-1')).rejects.toBeInstanceOf(ListRefused)
+  })
+
+  it('a newer email moves a waiting person up; it never brings back someone she answered', async () => {
+    const at = new Date(daysAgo(0))
+    await inWorkspace(db, c, (tx) => tx.update(listPerson).set({ lastAt: at }).where(eq(listPerson.name, 'Person 13')))
+    await inWorkspace(db, c, (tx) => tx.update(listPerson).set({ lastAt: at }).where(eq(listPerson.name, 'Person 02')))
+    expect(await names()).toEqual(['Person 13', 'Person 11', 'Person 12', 'Nora Nomail'])
+  })
+
+  it('two people whose last email is the very same message go by name, the same way every time', async () => {
+    const at = new Date(daysAgo(0))
+    await inWorkspace(db, c, (tx) => tx.update(listPerson).set({ lastAt: at }).where(eq(listPerson.name, 'Person 11')))
+    expect(await names()).toEqual(['Person 11', 'Person 13', 'Person 12', 'Nora Nomail'])
+    expect(await names()).toEqual(['Person 11', 'Person 13', 'Person 12', 'Nora Nomail'])
+  })
+})
 
 describe('held by reading the code', () => {
   const SRC = fileURLToPath(new URL('../src', import.meta.url))
