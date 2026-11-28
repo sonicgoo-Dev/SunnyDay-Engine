@@ -1,9 +1,8 @@
 # Build 5: Lead capture
 
 Status: approved by Eric on Nov 28, 2026. The live copy is
-https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ. The build starts once
-Build 4 is ticked in the tracker; until then only this brief, the task
-plan and the notice-email check are done.
+https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ. Build 4 was ticked on
+Nov 28, 2026, so the build has started.
 
 Changed by Eric on Nov 28, 2026, after the task plan: the "Done when"
 times (the add-on within a minute, email about 6 minutes), and what

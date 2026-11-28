@@ -3,9 +3,7 @@
 Brief: `docs/briefs/build-05-lead-capture.md` (approved by Eric, Nov 28,
 2026). Branch: `build-05-lead-capture`.
 
-**Not started.** Build 4 is not ticked in the tracker, so only the
-brief, this plan and the notice-email check are done. Tasks 1 onward
-wait for the tick.
+**Started Nov 28, 2026**, when Build 4 was ticked.
 
 **Goal:** a lead arrives by email (both mailboxes), by the website
 add-on, or by a form's notice email, and lands on the Leads tab marked

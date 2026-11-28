@@ -265,16 +265,19 @@ decision alone.
 
 ## Tracker
 
-Stage 1 is finished (Nov 18, 2026). A build is ticked only when its "Done
-when" test has passed and its help pages are written.
+Stage 1 is finished, and Builds 1 to 3 are live and confirmed (Nov 18,
+2026). Build 4 was ticked on Nov 28, 2026. Build 5 is next; its brief is
+approved. A build is ticked only when its "Done when" test has passed
+and its help pages are written.
 
 - [x] 1. Skeleton and sign-in (live Nov 17, 2026)
 - [x] 2. Mail connections and the engine room (live Nov 18, 2026; the
   first tester's Gmail and olypen mailboxes are both being read)
 - [x] 3. Contacts and the contact page (live Nov 18, 2026; Done when
   passed on Eric's iPhone, Email opens Gmail as the main address)
-- [ ] 4. List Builder (live Nov 18, 2026; not ticked until its Done when
-  passes on the first tester's real mail)
+- [x] 4. List Builder: ticked Nov 28, 2026; the first tester confirmed
+  her current clients are in Contacts after her first sittings on the
+  last 12 months.
 - [ ] 5. Lead capture
 - [ ] 6. Notes, Today and the morning email
 - [ ] Gate A: the first tester uses it daily
@@ -305,12 +308,13 @@ newest first and show a "Last email" date (put on main Nov 28, 2026).
 Adding a person by hand while their card still waits no longer makes a
 duplicate: the card links to that contact and leaves the list (live Nov
 28, 2026). Two people sharing one email address are still one card and
-one contact; revisit after the test group starts. Build 4 stays unticked
-until its "Done when" test passes on her real mail.
+one contact; revisit after the test group starts. Build 4 was ticked on
+Nov 28, 2026, when she confirmed her current clients are in Contacts.
+She is still sorting the older cards.
 
 **Build 5 brief (Nov 28, 2026):** approved by Eric,
-[brief here](https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ). The
-build starts once Build 4 is ticked.
+[brief here](https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ). Build
+4 is ticked, so the build can start.
 
 ## Still needed, from whom, by which build
 
