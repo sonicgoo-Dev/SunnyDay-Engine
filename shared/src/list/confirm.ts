@@ -13,10 +13,11 @@ import type { Db } from '../db/client.js'
 import { contact, contactWay, detailSource, familyMember, household, listMail, listPerson, listRun, mailMessage, mailbox, setting, type FoundDetail, type ListProposal } from '../db/schema/index.js'
 import { inWorkspace, type InWorkspace } from '../db/workspace.js'
 import { detailKey, type PersonRow } from './people.js'
-import { MAX_YEARS, PAGE_SIZE, cardNeeds, cleanDetail, defaultsFor, sourceLine, stageIn, yesInput, type CardView, type DetailKind, type TickChoice, type YesData } from './rules.js'
+import { MAX_YEARS, PAGE_SIZE, cardNeeds, cleanDetail, defaultsFor, phoneKey, sourceLine, stageIn, yesInput, type CardView, type DetailKind, type TickChoice, type YesData } from './rules.js'
 import { ListRefused, cardsWaiting } from './runs.js'
 
 const GONE = 'That person is no longer waiting for an answer.'
+const ALREADY = 'They are already in your contacts, so a second one was not made. Open Contacts to see their page.'
 
 // ---- Putting details on a contact -------------------------------------------
 
@@ -92,6 +93,42 @@ async function keepTheirMail(tx: InWorkspace, workspaceId: string, emails: strin
   }
 }
 
+// ---- Someone already in Contacts ----------------------------------------------
+
+/**
+ * A person still waiting (a card, or a name on the tick list) who is
+ * already in Contacts, because she added them by hand, is linked to that
+ * contact here instead of ever becoming a second one (Eric, Nov 28, 2026).
+ * Matched by a whole email address; by a phone number only when one side
+ * has no address to tell them apart, so a couple on one home phone stay two
+ * people. Nothing is added to the contact: what was found for them and is
+ * not on their page is offered under "New details". Someone she said No to
+ * is left as she left them. Returns the people linked.
+ */
+export async function linkKnown(tx: InWorkspace, workspaceId: string, onlyId?: string): Promise<string[]> {
+  const open = and(isNull(listPerson.contactId), inArray(listPerson.state, ['new', 'proposed']), ...(onlyId ? [eq(listPerson.id, onlyId)] : []))
+  const rows = await tx.select({ id: listPerson.id, emails: listPerson.emails, phoneDigits: listPerson.phoneDigits }).from(listPerson).where(open)
+  if (rows.length === 0) return []
+  const ways = await tx.select({ kind: contactWay.kind, value: contactWay.value, contactId: contactWay.contactId }).from(contactWay)
+  const byEmail = new Map<string, string>()
+  const byPhone = new Map<string, string>()
+  for (const w of ways) (w.kind === 'email' ? byEmail : byPhone).set(w.kind === 'email' ? w.value.toLowerCase() : phoneKey(w.value), w.contactId)
+  const hasAddress = new Set(byEmail.values())
+  const linked: string[] = []
+  for (const r of rows) {
+    const byNumber = r.phoneDigits.map((p) => (p.length >= 7 ? byPhone.get(p) : undefined)).find((c) => c !== undefined && (r.emails.length === 0 || !hasAddress.has(c)))
+    const contactId = r.emails.map((e) => byEmail.get(e)).find(Boolean) ?? byNumber
+    if (!contactId) continue
+    // Only if they are still waiting at this moment: an answer of hers given meanwhile stands.
+    const [now] = await tx.select().from(listPerson).where(and(eq(listPerson.id, r.id), open)).for('update')
+    if (!now) continue
+    await tx.update(listPerson).set({ state: 'yes', bucket: 'person', contactId, updatedAt: new Date() }).where(eq(listPerson.id, r.id))
+    await keepTheirMail(tx, workspaceId, now.emails)
+    linked.push(r.id)
+  }
+  return linked
+}
+
 // ---- Yes, No ------------------------------------------------------------------
 
 /** Makes the contact for one person from her answer. The single place this happens. */
@@ -140,7 +177,13 @@ async function makeContact(tx: InWorkspace, workspaceId: string, p: PersonRow, d
   return contactId
 }
 
-const waiting = async (tx: InWorkspace, personId: string): Promise<PersonRow> => {
+/**
+ * The person, if they still wait for her answer. Null when she has added
+ * them by hand since the card was shown: the card is then linked to that
+ * contact (and that is saved), and the caller tells her so.
+ */
+const waiting = async (tx: InWorkspace, workspaceId: string, personId: string): Promise<PersonRow | null> => {
+  if ((await linkKnown(tx, workspaceId, personId)).length > 0) return null
   const [p] = await tx.select().from(listPerson).where(eq(listPerson.id, personId)).for('update')
   if (!p || p.contactId !== null || p.state === 'yes' || p.state === 'no') throw new ListRefused(GONE)
   return p
@@ -149,19 +192,26 @@ const waiting = async (tx: InWorkspace, personId: string): Promise<PersonRow> =>
 /** Yes to one card, with whatever she changed. Returns the new contact's id. */
 export async function sayYes(db: Db, workspaceId: string, answer: unknown, byUserId: string | null): Promise<{ contactId: string }> {
   const data = yesInput.parse(answer)
-  return inWorkspace(db, workspaceId, async (tx) => {
-    const p = await waiting(tx, data.personId)
+  const made = await inWorkspace(db, workspaceId, async (tx) => {
+    const p = await waiting(tx, workspaceId, data.personId)
+    if (!p) return null
     if (p.state !== 'proposed') throw new ListRefused(GONE)
     return { contactId: await makeContact(tx, workspaceId, p, data, byUserId) }
   })
+  // Said only after the link is saved: a refusal inside would have undone it.
+  if (!made) throw new ListRefused(ALREADY)
+  return made
 }
 
 /** No. Remembered by name and address only, so they are never proposed again (decision 10). */
 export async function sayNo(db: Db, workspaceId: string, personId: string): Promise<void> {
-  await inWorkspace(db, workspaceId, async (tx) => {
-    const p = await waiting(tx, personId)
+  const said = await inWorkspace(db, workspaceId, async (tx) => {
+    const p = await waiting(tx, workspaceId, personId)
+    if (!p) return false
     await tx.update(listPerson).set({ state: 'no', proposal: null, details: [], lookRunId: null, answeredAt: new Date(), updatedAt: new Date() }).where(eq(listPerson.id, p.id))
+    return true
   })
+  if (!said) throw new ListRefused(ALREADY)
 }
 
 /**
@@ -169,11 +219,14 @@ export async function sayNo(db: Db, workspaceId: string, personId: string): Prom
  * as proposed. A card that still needs something from her (a name, a kind,
  * a side, a client's stage) is left for her, and counted.
  */
-export async function yesToAll(db: Db, workspaceId: string, personIds: string[], byUserId: string | null): Promise<{ added: number; left: number; addedIds: string[] }> {
+export async function yesToAll(db: Db, workspaceId: string, personIds: string[], byUserId: string | null): Promise<{ added: number; left: number; addedIds: string[]; already: string[] }> {
   const addedIds: string[] = []
+  // Added by hand since the page was shown: linked to that contact, not added again, and named so the card can leave the screen.
+  const already: string[] = []
   let left = 0
   for (const personId of personIds.slice(0, PAGE_SIZE)) {
     await inWorkspace(db, workspaceId, async (tx) => {
+      if ((await linkKnown(tx, workspaceId, personId)).length > 0) return void already.push(personId)
       const [p] = await tx.select().from(listPerson).where(eq(listPerson.id, personId)).for('update')
       if (!p || p.state !== 'proposed' || p.contactId !== null || !p.proposal) return
       const card = cardOf(p)
@@ -183,7 +236,7 @@ export async function yesToAll(db: Db, workspaceId: string, personIds: string[],
       addedIds.push(p.id)
     })
   }
-  return { added: addedIds.length, left, addedIds }
+  return { added: addedIds.length, left, addedIds, already }
 }
 
 /** Moves someone out of "Not contacts" (a machine by the sort, a nobody by the AI, or her own No) back to a card she fills in. */
@@ -225,6 +278,7 @@ export async function addTicked(db: Db, workspaceId: string, picks: Array<{ pers
   let added = 0
   for (const pick of picks) {
     await inWorkspace(db, workspaceId, async (tx) => {
+      if ((await linkKnown(tx, workspaceId, pick.personId)).length > 0) return
       const [p] = await tx.select().from(listPerson).where(eq(listPerson.id, pick.personId)).for('update')
       if (!p || p.state !== 'new' || p.contactId !== null || p.bucket !== 'person' || !p.name?.trim()) return
       const data: YesData = {
@@ -325,6 +379,7 @@ export type ListStatus = {
 /** Everything the card on Contacts needs to say where List Builder stands. */
 export async function listStatus(db: Db, workspaceId: string): Promise<ListStatus> {
   return inWorkspace(db, workspaceId, async (tx) => {
+    await linkKnown(tx, workspaceId)
     const runs = await tx.select().from(listRun).orderBy(asc(listRun.year))
     const last = runs.at(-1)
     const boxes = await tx.select({ kind: mailbox.kind, role: mailbox.role, canReadContacts: mailbox.canReadContacts }).from(mailbox).where(eq(mailbox.status, 'connected'))
@@ -386,6 +441,8 @@ const NEWEST_FIRST = [sql`${listPerson.lastAt} desc nulls last`, asc(sql`lower(c
 /** One page of what waits for her: ten cards, the "add this detail?" cards, the tick list, or "Not contacts". */
 export async function listPage(db: Db, workspaceId: string, view: 'cards' | 'details' | 'ticks' | 'not', q?: string): Promise<ListPage> {
   return inWorkspace(db, workspaceId, async (tx) => {
+    // Anyone she has since added by hand is linked to their page first, so they are never shown as waiting.
+    await linkKnown(tx, workspaceId)
     if (view === 'cards') {
       // Only those still waiting: an answered card is never among them, so it is never shown again.
       const rows = await tx.select().from(listPerson).where(isCard).orderBy(...NEWEST_FIRST).limit(PAGE_SIZE)

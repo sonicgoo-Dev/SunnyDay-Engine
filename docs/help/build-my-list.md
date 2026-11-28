@@ -35,6 +35,11 @@ date of the last email with that person, whichever of you sent it.
 After ten, choose **Keep going** or **That's enough for today**. Your
 place is kept.
 
+If you add someone to Contacts yourself while their card is still
+waiting, the card goes away by itself. They are not added twice. Anything
+SunnyDay found for them that their page does not have is offered under
+**New details**.
+
 A person you add as a client now needs a stage from you. SunnyDay never
 guesses how far along a deal is.
 

@@ -111,7 +111,7 @@ function Cards({ first, left, status, onMore }: { first: CardView[]; left: numbe
       if (!told.ok) setSaid(told.message)
       else {
         setSaid(told.left > 0 ? `Added ${told.added}. ${told.left === 1 ? 'One still needs' : `${told.left} still need`} something from you first.` : null)
-        answered(told.addedIds)
+        answered([...told.addedIds, ...told.already])
       }
     } catch {
       setSaid('That did not save. Please try again.')

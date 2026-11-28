@@ -23,7 +23,8 @@
     "generate": "drizzle-kit generate",
     "migrate": "node dist/scripts/migrate.js",
     "invite": "node dist/scripts/invite.js",
-    "uninvite": "node dist/scripts/uninvite.js"
+    "uninvite": "node dist/scripts/uninvite.js",
+    "duplicates": "node dist/scripts/duplicates.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",

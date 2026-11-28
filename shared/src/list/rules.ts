@@ -95,12 +95,19 @@ export function sourceLine(s: { from: 'email' | 'google' | 'phone'; at?: string 
  * One place to change when a workspace elsewhere joins.
  */
 export const HOME_TIME_ZONE = 'America/Los_Angeles'
-const dayThere = new Intl.DateTimeFormat('en-US', { timeZone: HOME_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric' })
+const dayParts = new Intl.DateTimeFormat('en-US', { timeZone: HOME_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric' })
+
+/** "2026-11-09": the day a message was sent, by that calendar. What "from an email on Nov 9, 2026" is made from. */
+export function dayThere(at: Date): string {
+  const part = (type: string) => dayDigits.formatToParts(at).find((p) => p.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+const dayDigits = new Intl.DateTimeFormat('en-US', { timeZone: HOME_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
 
 function dayOf(iso: string | null): { month: string; day: number; year: number } | null {
   const at = iso ? new Date(iso) : null
   if (!at || Number.isNaN(at.getTime())) return null
-  const part = (type: string) => Number(dayThere.formatToParts(at).find((p) => p.type === type)?.value)
+  const part = (type: string) => Number(dayParts.formatToParts(at).find((p) => p.type === type)?.value)
   return { month: MONTHS[part('month') - 1]!, day: part('day'), year: part('year') }
 }
 

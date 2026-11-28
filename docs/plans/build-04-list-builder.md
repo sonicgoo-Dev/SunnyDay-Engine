@@ -181,6 +181,31 @@ change: if she taps "Keep going" in the same instant as her last answer,
 the ten she just answered can show once more. A Yes on one is refused, so
 nothing is harmed; opening the page again clears it.
 
+## A waiting card for someone already in Contacts (Eric, Nov 28, 2026)
+
+Branch `list-card-links-known-contact`. Before: a person added by hand
+while their card waited was not matched to it, and a Yes on the card
+made a second contact. Now (`linkKnown` in `shared/src/list/confirm.ts`)
+the card is linked to that contact and leaves the list; nothing is added
+to the contact by itself, and what was found for them is offered under
+"New details". It runs whenever the card on Contacts or the confirm page
+is read, and again at the moment of a Yes, a No, "Yes to all" or a tick,
+so a page left open cannot make a second contact either: she is told
+"They are already in your contacts".
+
+- Matched by a whole email address. By a phone number only when one side
+  has no address, so a couple on one home phone stay two people (the same
+  rule as the sort).
+- Someone she said No to stays a No.
+- `npm run duplicates` counts people already in Contacts more than once,
+  for each workspace: numbers only, never a name, and it changes nothing.
+  The hosted database takes no connections from outside, so the count on
+  the first tester's workspace is run from the app's own shell on Render.
+  Existing duplicates are counted, not merged: merging is its own decision.
+- "from an email on ..." now goes by the Pacific calendar, like the card
+  dates, for details found from now on. A detail already found keeps the
+  day it was saved with: only the day was kept, not the hour.
+
 The everyday five-minute read of the second mailbox reads its sent folder
 too (Eric, Nov 18, 2026), so her replies from that address show in each
 person's story. Each folder keeps its own place. This changes Build 2's

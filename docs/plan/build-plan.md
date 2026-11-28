@@ -298,6 +298,14 @@ when" test has passed and its help pages are written.
 - [ ] 22. Launch readiness
 - [ ] Gate D: sign-up opens
 
+**Build 4 status (Nov 28, 2026):** the first tester's last 12 months of
+mail has been read and produced about 700 cards; she has answered a few
+hundred and is finishing the rest at her own pace. Waiting cards now come
+newest first and show a "Last email" date (put on main Nov 28, 2026).
+Known gap: adding a person by hand while their card still waits makes a
+duplicate if she later taps Yes; a small follow-up is proposed. Build 4
+stays unticked until its "Done when" test passes on her real mail.
+
 ## Still needed, from whom, by which build
 
 | Needed | From | By build |

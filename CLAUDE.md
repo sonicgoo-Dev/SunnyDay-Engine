@@ -158,6 +158,10 @@ State the server keeps (database pool, ready flag) hangs off one
 - **The waiting cards come newest first** (Eric, Nov 28, 2026): by the
   last email with each person, either way; the date is on the card, by
   the Pacific calendar (`HOME_TIME_ZONE`, `rules.ts`).
+- **A waiting person who is already in Contacts is linked, never made
+  twice** (`linkKnown`, Eric, Nov 28, 2026): by whole email address, or by
+  phone only when one side has no address. `npm run duplicates` counts
+  existing doubles, numbers only.
 - **Only her tap reads a year** (`startYear`): one year at a time, never
   more than five, never a new year while one is working or cards wait.
 - **Only `confirm.ts` makes a contact from a proposal**, through the same
@@ -229,6 +233,7 @@ npm run typecheck
 npm run db:generate  # after changing shared/src/db/schema
 npm run invite -- someone@example.com
 npm run uninvite -- someone@example.com   # takes it away and signs them out
+npm run duplicates   # counts people in Contacts more than once; numbers only, changes nothing
 ```
 
 ## The build routine

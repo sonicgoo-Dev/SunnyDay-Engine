@@ -22,7 +22,7 @@ import { GoogleBusy, accessTokenFrom } from '../mail/google-token.js'
 import { imapWayIn, readImapTexts } from '../mail/imap.js'
 import { BUSINESS_ROLE_KEYS, FOUND_BY_KEYS } from '../contacts/rules.js'
 import { addDetails, type PersonRow } from './people.js'
-import { MESSAGES_PER_PERSON, cleanDetail, phoneKey } from './rules.js'
+import { MESSAGES_PER_PERSON, cleanDetail, dayThere, phoneKey } from './rules.js'
 import { LIST_THINK, type ListDeps } from './runs.js'
 
 export const LIST_BUILDER = 'list_builder'
@@ -41,7 +41,8 @@ export function pickMessages<T extends { sentAt: Date }>(lines: T[], max = MESSA
   return [...oldest, ...byDate.slice(-(max - oldest.length))]
 }
 
-const day = (d: Date) => d.toISOString().slice(0, 10)
+// The day by her calendar, so an evening email is not dated the next day.
+const day = dayThere
 
 /**
  * What the AI said, held to what the messages actually contain. A phone

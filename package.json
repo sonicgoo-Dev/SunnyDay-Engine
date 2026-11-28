@@ -14,6 +14,7 @@
     "db:migrate": "npm run migrate --workspace shared",
     "invite": "npm run invite --workspace shared --",
     "uninvite": "npm run uninvite --workspace shared --",
+    "duplicates": "npm run duplicates --workspace shared",
     "dev": "npm run dev --workspace app",
     "start": "node app/.output/server/index.mjs",
     "start:worker": "node worker/dist/index.js"

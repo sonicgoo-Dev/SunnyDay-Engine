@@ -9,12 +9,13 @@ import type { ThinkInput, ThinkOutput, Thinker } from '../src/ai/claude.js'
 import { UNSURE, readAnswer, thinkPrompt } from '../src/ai/claude.js'
 import { scrubReport, withoutValues } from '../src/errors.js'
 import { aiBudget, setAiLimit } from '../src/ai/spend.js'
-import { getContact, listContacts } from '../src/contacts/store.js'
-import { aiSpend, contact, job, listMail, listPerson, listRun, mailMessage, workspace } from '../src/db/schema/index.js'
+import { countDuplicates } from '../src/contacts/duplicates.js'
+import { addContact, getContact, listContacts } from '../src/contacts/store.js'
+import { aiSpend, contact, contactWay, job, listMail, listPerson, listRun, mailMessage, workspace } from '../src/db/schema/index.js'
 import { inWorkspace } from '../src/db/workspace.js'
 import { addTicked, keepDetails, listPage, listStatus, pullOut, sayNo, sayYes, yesToAll } from '../src/list/confirm.js'
 import { PeopleBook, takeInPeople } from '../src/list/people.js'
-import { PAGE_SIZE, cardNeeds, clientStagesFor, defaultsFor, lastEmailLine, looksAutomated, monthLine, minutesFor, phoneKey, sourceLine, stageIn, withoutPhotos, yesInput, type CardView } from '../src/list/rules.js'
+import { PAGE_SIZE, cardNeeds, clientStagesFor, dayThere, defaultsFor, lastEmailLine, looksAutomated, monthLine, minutesFor, phoneKey, sourceLine, stageIn, withoutPhotos, yesInput, type CardView } from '../src/list/rules.js'
 import { GOOGLE_PART, ListRefused, readRunPage, readRunPeople, startYear, type ListDeps } from '../src/list/runs.js'
 import { isMachine, recipientsIn, sortRun } from '../src/list/sort.js'
 import { betterName, holdToTheMail, pickMessages, resumePausedRuns, thinkBatch } from '../src/list/think.js'
@@ -235,6 +236,10 @@ describe('the rules', () => {
     // The months on the same card go by the same calendar: the evening of Nov 30 is not December.
     expect([lastEmailLine('2026-12-01T01:00:00.000Z'), monthLine('2026-12-01T01:00:00.000Z')]).toEqual(['Last email Nov 30, 2026', 'Nov 2026'])
     expect(monthLine(null)).toBe('')
+    // The day a detail was found on ("from an email on ...") is her day too.
+    expect(dayThere(new Date('2026-11-10T01:00:00.000Z'))).toBe('2026-11-09')
+    expect(dayThere(new Date('2026-03-03T20:00:00.000Z'))).toBe('2026-03-03')
+    expect(sourceLine({ from: 'email', at: dayThere(new Date('2026-11-10T01:00:00.000Z')) })).toBe('from an email on Nov 9, 2026')
   })
 
   it('a message is cut down to its own words: no quoted reply, no markup, never long', () => {
@@ -489,7 +494,7 @@ describe('her answers', () => {
     const page = await cards()
     expect(page.cards.map((c) => c.name)).toEqual(['Quinn Old', 'Lee Lender'])
     await inWorkspace(db, a, (tx) => tx.update(listPerson).set({ proposal: { ...UNSURE, why: 'x' } }).where(eq(listPerson.id, page.cards[0]!.id)))
-    expect(await yesToAll(db, a, page.cards.map((c) => c.id), 'user-1')).toEqual({ added: 1, left: 1, addedIds: [page.cards[1]!.id] })
+    expect(await yesToAll(db, a, page.cards.map((c) => c.id), 'user-1')).toEqual({ added: 1, left: 1, addedIds: [page.cards[1]!.id], already: [] })
     const lee = (await listContacts(db, a, { tab: 'business' }))[0]!
     expect(lee).toMatchObject({ fullName: 'Lee Lender', business: true, company: 'First Bank', businessRole: 'lender' })
     expect((await cards()).cards.map((c) => c.name)).toEqual(['Quinn Old'])
@@ -511,7 +516,7 @@ describe('her answers', () => {
     const page = await cards()
     expect(page.cards).toMatchObject([{ name: 'Sal Stranger', kind: 'unsure' }])
     expect(cardNeeds(page.cards[0]!)).toEqual(['kind'])
-    expect(await yesToAll(db, a, [sal.id], 'user-1')).toEqual({ added: 0, left: 1, addedIds: [] })
+    expect(await yesToAll(db, a, [sal.id], 'user-1')).toEqual({ added: 0, left: 1, addedIds: [], already: [] })
     await sayNo(db, a, sal.id)
   })
 
@@ -682,7 +687,120 @@ describe('going back another year', () => {
   })
 })
 
-// ---- Held by reading the code itself --------------------------------------------
+describe('someone already in Contacts', () => {
+  let d = ''
+  const lead = { kind: 'lead' as const, side: 'buyer' as const, businessRole: null, company: null, why: 'Asked about a home.', sure: 'high' as const, foundBy: null, foundByOther: null }
+  const byHand = (fullName: string, email: string | null, phone: string | null = null) =>
+    addContact(db, d, { business: false, fullName, phone, email, buyer: true, seller: false, buyerStage: null, sellerStage: null, foundBy: 'unknown', foundByOther: null, referredById: null, referredByName: null, partner: null }, 'user-1')
+  const waitingCard = async (name: string, email: string | null, more: Partial<typeof listPerson.$inferInsert> = {}) =>
+    (await inWorkspace(db, d, (tx) => tx.insert(listPerson).values({ workspaceId: d, name, emails: email ? [email] : [], inMail: Boolean(email), inCount: 1, firstAt: new Date(daysAgo(40)), lastAt: new Date(daysAgo(4)), state: 'proposed', proposal: lead, ...more }).returning()))[0]!
+  const row = async (id: string) => (await people(d)).find((p) => p.id === id)!
+  const named = async (name: string) => (await contactsOf(d)).filter((c) => c.fullName === name)
+
+  beforeAll(async () => {
+    d = (await db.insert(workspace).values({ name: 'List D' }).returning({ id: workspace.id }))[0]!.id
+  })
+
+  it('added by hand while their card waits: the card is linked to that contact and leaves the list', async () => {
+    const hal = await waitingCard('Hal Hand', 'hal@example.com', { details: [{ id: 'd-hal-1', kind: 'phone', value: '360-555-0161', label: 'mobile', source: { from: 'email', at: '2026-11-01' }, status: 'open' }] })
+    expect((await cards(d)).cards.map((c) => c.name)).toEqual(['Hal Hand'])
+    const { ids } = await byHand('Hal Hand', 'Hal@Example.com')
+    // Nothing waits any more, on the card on Contacts or on the confirm page.
+    expect(await listStatus(db, d)).toMatchObject({ cards: 0, details: 1 })
+    expect(await cards(d)).toMatchObject({ cards: [], left: 0 })
+    expect(await row(hal.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
+    expect(await named('Hal Hand')).toHaveLength(1)
+    // What was found for them and is not on their page is offered there, never added by itself.
+    const details = await listPage(db, d, 'details')
+    expect(details.view === 'details' && details.people).toMatchObject([{ contactId: ids[0], name: 'Hal Hand', details: [{ kind: 'phone', value: '360-555-0161' }] }])
+    expect((await getContact(db, d, ids[0]!))!.ways.map((w) => w.value)).toEqual(['hal@example.com'])
+  })
+
+  it('a Yes from a page left open makes no second contact, and says why', async () => {
+    const ida = await waitingCard('Ida Open', 'ida@example.com')
+    const shown = (await cards(d)).cards.find((c) => c.id === ida.id)!
+    const { ids } = await byHand('Ida Open', 'ida@example.com')
+    await expect(sayYes(db, d, defaultsFor(shown), 'user-1')).rejects.toThrow(/already in your contacts/)
+    expect(await named('Ida Open')).toHaveLength(1)
+    expect(await row(ida.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
+    // A No from a page left open is told the same, and the card is linked, not turned into a No.
+    const ivy = await waitingCard('Ivy Open', 'ivy.open@example.com')
+    const hers = await byHand('Ivy Open', 'ivy.open@example.com')
+    await expect(sayNo(db, d, ivy.id)).rejects.toThrow(/already in your contacts/)
+    expect(await row(ivy.id)).toMatchObject({ state: 'yes', contactId: hers.ids[0] })
+  })
+
+  it('"Yes to all" from a page left open skips them and says which, so the card can leave the screen', async () => {
+    const jo = await waitingCard('Jo Both', 'jo@example.com')
+    const kit = await waitingCard('Kit New', 'kit@example.com')
+    await byHand('Jo Both', 'jo@example.com')
+    expect(await yesToAll(db, d, [jo.id, kit.id], 'user-1')).toEqual({ added: 1, left: 0, addedIds: [kit.id], already: [jo.id] })
+    expect(await named('Jo Both')).toHaveLength(1)
+    expect(await named('Kit New')).toHaveLength(1)
+  })
+
+  it('a contact given their address later is matched too', async () => {
+    const lou = await waitingCard('Lou Later', 'lou@example.com')
+    const { ids } = await byHand('Lou Later', null, '360-555-0162')
+    expect((await cards(d)).cards.map((c) => c.name)).toEqual(['Lou Later'])
+    await inWorkspace(db, d, (tx) => tx.insert(contactWay).values({ workspaceId: d, contactId: ids[0]!, kind: 'email', value: 'lou@example.com', label: 'other', position: 1 }))
+    expect((await cards(d)).cards).toEqual([])
+    expect(await row(lou.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
+  })
+
+  it('from her phone with a number only: matched by the number, and off the tick list', async () => {
+    const moe = await waitingCard('Moe Mobile', null, { state: 'new', proposal: null, inPhone: true, phoneDigits: ['3605550163'], lastAt: null, firstAt: null, inCount: 0 })
+    expect(await listPage(db, d, 'ticks')).toMatchObject({ people: [{ name: 'Moe Mobile' }] })
+    const { ids } = await byHand('Moe Mobile', null, '(360) 555-0163')
+    expect(await listPage(db, d, 'ticks')).toMatchObject({ people: [], left: 0 })
+    expect(await addTicked(db, d, [{ personId: moe.id, as: 'lead_buyer' }], 'user-1')).toEqual({ added: 0 })
+    expect(await row(moe.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
+    expect(await named('Moe Mobile')).toHaveLength(1)
+  })
+
+  it('a couple on one home phone, each with their own address, are still two people', async () => {
+    await byHand('Ned Home', 'ned.home@example.com', '360-555-0164')
+    const nan = await waitingCard('Nan Home', 'nan.home@example.com', { phoneDigits: ['3605550164'] })
+    expect((await cards(d)).cards.map((c) => c.name)).toEqual(['Nan Home'])
+    const { contactId } = await sayYes(db, d, defaultsFor((await cards(d)).cards[0]!), 'user-1')
+    expect(await row(nan.id)).toMatchObject({ state: 'yes', contactId })
+    expect((await contactsOf(d)).filter((c) => /Home$/.test(c.fullName)).map((c) => c.fullName).sort()).toEqual(['Nan Home', 'Ned Home'])
+  })
+
+  it('someone she said No to stays a No, and another workspace is never matched', async () => {
+    const no = await waitingCard('Otto No', 'otto@example.com')
+    await sayNo(db, d, no.id)
+    await byHand('Otto No', 'otto@example.com')
+    await cards(d)
+    expect(await row(no.id)).toMatchObject({ state: 'no', contactId: null })
+    // The same address waiting in another workspace is untouched by this one's contact.
+    const [other] = await db.insert(workspace).values({ name: 'List E' }).returning({ id: workspace.id })
+    await inWorkspace(db, other!.id, (tx) => tx.insert(listPerson).values({ workspaceId: other!.id, name: 'Hal Hand', emails: ['hal@example.com'], inMail: true, state: 'proposed', proposal: lead }))
+    expect((await cards(other!.id)).cards.map((c) => c.name)).toEqual(['Hal Hand'])
+  })
+
+  it('counting people who are in Contacts twice gives numbers only, and changes nothing', async () => {
+    const f = (await db.insert(workspace).values({ name: 'List F' }).returning({ id: workspace.id }))[0]!.id
+    const add = (fullName: string, email: string | null, phone: string | null = null) =>
+      addContact(db, f, { business: false, fullName, phone, email, buyer: true, seller: false, buyerStage: null, sellerStage: null, foundBy: 'unknown', foundByOther: null, referredById: null, referredByName: null, partner: null }, null)
+    // Uma three times by one address (however it is typed), Vic once, and a couple on one home phone.
+    await add('Uma Twice', 'uma@example.com')
+    await add('Uma Twice', 'UMA@example.com', '360-555-0170')
+    await add('Uma T.', 'uma@example.com')
+    await add('Vic Once', 'vic@example.com')
+    await add('Wes Home', 'wes@example.com', '360-555-0171')
+    await add('Wyn Home', 'wyn@example.com', '(360) 555-0171')
+    // And one card still waiting for someone who is already there.
+    await inWorkspace(db, f, (tx) => tx.insert(listPerson).values({ workspaceId: f, name: 'Vic Once', emails: ['vic@example.com'], inMail: true, state: 'proposed', proposal: lead }))
+    const counted = await countDuplicates(db, f)
+    expect(counted).toEqual({ reachable: 6, people: 1, extra: 2, samePhoneOnly: 1, waitingButKnown: 1 })
+    expect(Object.values(counted).every((v) => typeof v === 'number')).toBe(true)
+    expect(await contactsOf(f)).toHaveLength(6)
+    expect((await people(f))[0]).toMatchObject({ state: 'proposed', contactId: null })
+    // Another workspace's contacts are never counted with these.
+    expect(await countDuplicates(db, d)).toMatchObject({ people: 0, extra: 0 })
+  })
+})
 
 describe('the order of the cards', () => {
   let c = ''
@@ -746,6 +864,8 @@ describe('the order of the cards', () => {
     expect(await names()).toEqual(sorted)
   })
 })
+
+// ---- Held by reading the code itself --------------------------------------------
 
 describe('held by reading the code', () => {
   const SRC = fileURLToPath(new URL('../src', import.meta.url))
