@@ -217,14 +217,14 @@ contact; a phone number alone could link two different people (a spouse,
 a colleague on an office line), so the name must now match too; a
 helper's visit could link a card; rows are now read in a fixed order.
 
-Known and left, for Eric to decide:
+Known and left; Eric kept all three as built (Nov 28, 2026):
 
 - A card for someone she has **put away** is linked to that hidden
   contact and leaves the list, rather than making a second one. She is
   not told. The other choice is to leave such cards waiting.
-- Two people who share one email address are one person to List Builder
-  everywhere, so a card on a couple's shared address links to whichever
-  of them is in Contacts.
+- Two people who share one email address become one card and one
+  contact; the partner is added by hand and linked as a household.
+  Revisit after the test group starts (Eric, Nov 28, 2026).
 - A link cannot be undone from the screen. With the matching above a
   wrong one should be rare.
 - Someone added by hand under a different spelling of their name, with
