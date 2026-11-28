@@ -13,7 +13,10 @@ import {
   customValue,
   detailSource,
   familyMember,
+  formSubmission,
   household,
+  leadAlert,
+  leadLesson,
   mailMessage,
   mailbox,
   nickname,
@@ -26,6 +29,7 @@ import {
 import { inWorkspace, type InWorkspace } from '../db/workspace.js'
 import type { AddData, PartData } from './input.js'
 import { sourceLine } from '../list/rules.js'
+import { leadSource } from '../leads/rules.js'
 import { SEARCH_LIMIT, businessRoleLabel, foundByLabel, isBackward, mayMove, tabFor, type Mover, type Side, type Tab } from './rules.js'
 
 export class ContactNotFound extends Error {
@@ -160,6 +164,10 @@ export type ContactPage = {
   fields: Array<{ id: string; name: string; type: string; value: string | null }>
   /** Where a detail came from, for the ones List Builder found (Build 4): "from an email on Mar 3, 2025". */
   sources: Array<{ kind: string; value: string; line: string }>
+  /** Build 5: where a captured lead came from (rule 6), as written at capture. Null for anyone added another way. */
+  leadSource: string | null
+  /** Build 5: what they filled in on her website, newest first, with every answer. */
+  forms: Array<{ id: string; formName: string; source: string; at: string; answers: Array<{ label: string; value: string }> }>
   story: StoryItem[]
   createdAt: string
 }
@@ -205,6 +213,15 @@ export async function getContact(db: Db, workspaceId: string, contactId: string,
 
     const events = await tx.select().from(storyEvent).where(eq(storyEvent.contactId, c.id)).orderBy(desc(storyEvent.at)).limit(200)
     const emails = ways.filter((w) => w.kind === 'email').map((w) => w.value)
+    const [captured] = await tx.select({ source: leadAlert.source }).from(leadAlert).where(eq(leadAlert.contactId, c.id)).orderBy(asc(leadAlert.createdAt)).limit(1)
+    // Their own submissions, and any that arrived while they were still a waiting List Builder card.
+    const filled = await tx
+      .select({ id: formSubmission.id, formName: formSubmission.formName, pageUrl: formSubmission.pageUrl, door: formSubmission.door, submittedAt: formSubmission.submittedAt, answers: formSubmission.answers })
+      .from(formSubmission)
+      .where(emails.length ? sql`(${formSubmission.contactId} = ${c.id} or (${formSubmission.contactId} is null and ${formSubmission.state} = 'done' and ${formSubmission.personEmail} in ${emails}))` : eq(formSubmission.contactId, c.id))
+      .orderBy(desc(formSubmission.submittedAt))
+      .limit(20)
+    const forms = filled.map((f) => ({ id: f.id, formName: f.formName, source: leadSource({ door: f.door === 'notice' ? 'notice' : 'form', formName: f.formName, pageUrl: f.pageUrl }), at: f.submittedAt.toISOString(), answers: f.answers }))
     const mail = (emails.length
       ? await tx
           .select({
@@ -269,6 +286,8 @@ export async function getContact(db: Db, workspaceId: string, contactId: string,
       household: home,
       fields,
       sources,
+      leadSource: captured?.source ?? null,
+      forms,
       story,
       createdAt: c.createdAt.toISOString(),
     }
@@ -365,7 +384,7 @@ export async function addContact(db: Db, workspaceId: string, input: AddData, by
  * workspace. Add by hand uses it, and so does a Yes in List Builder
  * (shared/src/list/confirm.ts), so every rule here holds for both.
  */
-export async function addContactIn(tx: InWorkspace, workspaceId: string, input: AddData, byUserId: string | null, via?: 'list_builder'): Promise<{ ids: string[] }> {
+export async function addContactIn(tx: InWorkspace, workspaceId: string, input: AddData, byUserId: string | null, via?: 'list_builder' | 'lead_capture'): Promise<{ ids: string[] }> {
   {
     if (input.business) {
       const [c] = await tx
@@ -528,6 +547,8 @@ export async function moveStage(
       .set(m.side === 'buyer' ? { buyerStage: m.to, updatedAt: new Date() } : { sellerStage: m.to, updatedAt: new Date() })
       .where(eq(contact.id, c.id))
     await story(tx, workspaceId, c.id, 'stage', { side: m.side, from, to: m.to }, m.byUserId)
+    // Build 5: bringing someone back from "Not a lead" takes away the lesson, so their next email can raise an alert again.
+    if (from === 'Not a lead') await tx.delete(leadLesson).where(eq(leadLesson.contactId, c.id))
     await refreshSearch(tx, [c.id])
     return { ok: true } as const
   })

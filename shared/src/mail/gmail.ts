@@ -142,6 +142,8 @@ export type MessageSummary = {
   subject: string | null
   excerpt: string | null
   sentAt: Date
+  /** The message's own top lines say it is a mailing. Kept from Build 5 on, so a newsletter is never looked at as a lead. */
+  bulk?: boolean
 }
 
 /** "Pat Agent <pat@example.com>" → its two parts. Either may be missing. */
@@ -155,24 +157,10 @@ export function parseSender(raw: string | undefined): { name: string | null; ema
 
 const short = (s: string | undefined, max: number) => (s ? s.slice(0, max) : null)
 
-/** Who, when, the subject and Gmail's own short excerpt. Never the message itself. */
+/** Who, when, the subject, Gmail's own short excerpt, and whether it says it is a mailing. Never the message itself. */
 export async function messageSummary(doFetch: Fetch, accessToken: string, id: string): Promise<MessageSummary> {
-  const m = message.parse(
-    await gmailGet(doFetch, accessToken, `/messages/${encodeURIComponent(id)}`, { format: 'metadata', metadataHeaders: ['From', 'To', 'Subject'] }),
-  )
-  const header = (name: string) => m.payload.headers.find((h) => h.name.toLowerCase() === name)?.value
-  const from = parseSender(header('from'))
-  return {
-    providerId: m.id,
-    threadId: m.threadId ?? null,
-    direction: m.labelIds.includes('SENT') ? 'out' : 'in',
-    fromName: short(from.name ?? undefined, 200),
-    fromEmail: short(from.email ?? undefined, 320),
-    toLine: short(header('to'), 500),
-    subject: short(header('subject'), 300),
-    excerpt: short(m.snippet, 300),
-    sentAt: new Date(Number(m.internalDate)),
-  }
+  const { summary, bulk } = await messageTopLines(doFetch, accessToken, id)
+  return { ...summary, bulk }
 }
 
 // ---- List Builder (Build 4): one window of time, and one message's text ----

@@ -123,6 +123,13 @@ function summaryOf(uidValidity: string, m: FetchMessageObject, folder: ImapFolde
   }
 }
 
+const MAILING_LINES = ['list-unsubscribe', 'list-id', 'precedence', 'auto-submitted']
+/** True when the message's own top lines say it is a mailing: a newsletter, a notice, an automatic reply. */
+function saysMailing(m: FetchMessageObject): boolean {
+  const top = m.headers ? m.headers.toString('utf8') : ''
+  return /^(list-unsubscribe|list-id):/im.test(top) || /^precedence:\s*(bulk|list|junk)/im.test(top) || /^auto-submitted:\s*(?!no\b)\S/im.test(top)
+}
+
 export const readImapInbox: ImapReader = async (wayIn, cursor, opts) => {
   const folder = opts.folder ?? 'inbox'
   const opened = await openFolder(wayIn, folder)
@@ -138,7 +145,9 @@ export const readImapInbox: ImapReader = async (wayIn, cursor, opts) => {
     const batch = uids.slice(0, opts.cap)
     const messages: MessageSummary[] = []
     if (batch.length) {
-      for await (const m of client.fetch(batch, { uid: true, envelope: true, internalDate: true }, { uid: true })) messages.push(summaryOf(uidValidity, m, folder))
+      // The few top lines that say "this is a mailing" are asked for too (Build 5). Still never the message itself.
+      const asked = { uid: true, envelope: true, internalDate: true, headers: MAILING_LINES }
+      for await (const m of client.fetch(batch, asked, { uid: true })) messages.push({ ...summaryOf(uidValidity, m, folder), bulk: saysMailing(m) })
     }
     const lastUid = batch.length ? batch[batch.length - 1]! : sameNumbering ? cursor.lastUid! : Math.max(0, Number(box.uidNext ?? 1) - 1)
     return { uidValidity, lastUid, messages, more: uids.length > batch.length }
@@ -167,13 +176,11 @@ export const readImapWindow: ImapWindowReader = async (wayIn, w) => {
     const batch = uids.slice(0, w.cap)
     const messages: ImapWindowRead['messages'] = []
     if (batch.length) {
-      const asked = { uid: true, envelope: true, internalDate: true, headers: ['list-unsubscribe', 'list-id', 'precedence', 'auto-submitted'] }
+      const asked = { uid: true, envelope: true, internalDate: true, headers: MAILING_LINES }
       for await (const m of client.fetch(batch, asked, { uid: true })) {
         const summary = summaryOf(uidValidity, m, w.folder)
         if (summary.sentAt < w.since || summary.sentAt >= w.before) continue
-        const top = m.headers ? m.headers.toString('utf8') : ''
-        const bulk = /^(list-unsubscribe|list-id):/im.test(top) || /^precedence:\s*(bulk|list|junk)/im.test(top) || /^auto-submitted:\s*(?!no\b)\S/im.test(top)
-        messages.push({ summary, bulk })
+        messages.push({ summary, bulk: saysMailing(m) })
       }
     }
     return { messages, lastUid: batch.length ? batch[batch.length - 1]! : w.afterUid, more: uids.length > batch.length }

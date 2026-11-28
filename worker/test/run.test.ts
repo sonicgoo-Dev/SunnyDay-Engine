@@ -6,8 +6,16 @@ import { eq, ne } from 'drizzle-orm'
 import {
   GoogleBusy,
   ImapSignInRefused,
+  LEAD_FORM,
+  LEAD_LOOK,
+  NOT_SURE,
   UNSURE,
+  acceptSubmission,
   contact,
+  leadAlerts,
+  leadCheck,
+  makeSiteKey,
+  signatureFor,
   enqueue,
   inWorkspace,
   job,
@@ -22,6 +30,7 @@ import {
   type ImapReader,
   type ImapTextReader,
   type ImapWindowReader,
+  type Spotter,
   type Thinker,
   type WorkerSettings,
 } from '@sunnyday/shared'
@@ -31,7 +40,7 @@ import { keepHouse, workDueJobs } from '../src/run.js'
 const URL = process.env.TEST_DATABASE_URL ?? 'postgres://sunnyday_owner:dev@localhost:5432/sunnyday_test'
 const { db, close } = openDb(URL, 4)
 const KEY = 'w'.repeat(40)
-const settings: WorkerSettings = { DATABASE_URL: URL, SENTRY_DSN: '', CONNECTION_KEY: KEY, SIGNIN_GOOGLE_CLIENT_ID: 'id', SIGNIN_GOOGLE_CLIENT_SECRET: 'secret', ANTHROPIC_API_KEY: '' }
+const settings: WorkerSettings = { DATABASE_URL: URL, SENTRY_DSN: '', CONNECTION_KEY: KEY, SIGNIN_GOOGLE_CLIENT_ID: 'id', SIGNIN_GOOGLE_CLIENT_SECRET: 'secret', ANTHROPIC_API_KEY: '', LEAD_CAPTURE: '' }
 const wayIn = { host: 'imap.example.com', port: 993 as const, user: 'x@example.com', pass: 'good' }
 
 let behave: 'fine' | 'broken' | 'locked_out' | 'busy' = 'fine'
@@ -231,5 +240,78 @@ describe('the worker and List Builder', () => {
   it('holds no way to answer for her', () => {
     const run = readFileSync(fileURLToPath(new globalThis.URL('../src/run.ts', import.meta.url)), 'utf8') + readFileSync(fileURLToPath(new globalThis.URL('../src/index.ts', import.meta.url)), 'utf8')
     expect(run).not.toMatch(/sayYes|yesToAll|addTicked|keepDetails|addContact|pullOut|sayNo/)
+  })
+})
+
+// ---- Lead capture (Build 5) ------------------------------------------------------
+
+describe('the worker and lead capture', () => {
+  let d = ''
+  const asked: string[] = []
+  const spotter: Spotter = async (input) => {
+    asked.push(input.fromEmail ?? '')
+    return { result: { ...NOT_SURE, verdict: 'lead', kind: 'buyer', line: 'Wants to buy a home in Sequim.' }, costDollars: 0.0003 }
+  }
+  let uid = 0
+  // One new message from a stranger on every read.
+  const strangers: ImapReader = async (_w, _cursor, opts) => {
+    if (opts.folder === 'sent' || opts.cap === 0) return { uidValidity: opts.folder === 'sent' ? '' : '1', lastUid: uid, more: false, messages: [] }
+    uid++
+    return { uidValidity: '1', lastUid: uid, more: false, messages: [{ providerId: `1:${uid}`, threadId: null, direction: 'in', fromName: `Stranger ${uid}`, fromEmail: `stranger${uid}@example.com`, toLine: 'd@example.com', subject: 'Looking to buy', excerpt: null, sentAt: new Date(), bulk: false }] }
+  }
+  const texts: ImapTextReader = async (_w, ids) => new Map(ids.map((id) => [id, 'We would like to buy a home in Sequim. SECRETWORD']))
+  const on = { ...settings, LEAD_CAPTURE: 'on' as const }
+  const untilQuiet = async (w: Parameters<typeof workDueJobs>[0]) => {
+    for (let i = 0; i < 20; i++) {
+      const r = await workDueJobs(w)
+      if (r.done + r.failed === 0) return
+    }
+  }
+
+  beforeAll(async () => {
+    await db.delete(job)
+    d = (await db.insert(workspace).values({ name: 'Worker D' }).returning({ id: workspace.id }))[0]!.id
+    await saveImapConnection({ db, connectionKey: KEY, imap: strangers }, d, 'd@example.com', wayIn)
+  })
+
+  it('switched off, a mailbox is read as before and nothing is looked at', async () => {
+    await workDueJobs({ ...deps, imap: strangers, imapTexts: texts, spotter })
+    expect(await db.select().from(job).where(eq(job.kind, LEAD_LOOK))).toEqual([])
+    expect(await inWorkspace(db, d, (tx) => tx.select().from(leadCheck))).toEqual([])
+    expect(asked).toEqual([])
+  })
+
+  it('switched on, only mail arriving from then on is looked at, and a real inquiry becomes a lead', async () => {
+    await db.update(job).set({ runAt: new Date() }).where(eq(job.status, 'queued'))
+    const lines: string[] = []
+    // The first pass with the switch on is the moment of switch-on. What was read before it, and in it, came earlier: never looked at.
+    await untilQuiet({ ...deps, settings: on, imap: strangers, imapTexts: texts, spotter, log: (l) => lines.push(l) })
+    expect(asked).toEqual([])
+    await db.update(job).set({ runAt: new Date() }).where(eq(job.status, 'queued'))
+    await untilQuiet({ ...deps, settings: on, imap: strangers, imapTexts: texts, spotter, log: (l) => lines.push(l) })
+    expect(asked).toEqual(['stranger3@example.com'])
+    const { alerts } = await leadAlerts(db, d)
+    expect(alerts.map((x) => [x.name, x.kindName, x.source])).toEqual([['Stranger 3', 'Buyer', 'Email to d@example.com']])
+    // Not a word of the message in a job or a log.
+    expect(JSON.stringify(await db.select().from(job))).not.toMatch(/SECRETWORD|stranger3|Looking to buy/)
+    expect(lines.join('\n')).not.toMatch(/SECRETWORD|stranger3/)
+  })
+
+  it('takes in a website form the moment its job comes round, switched on or off', async () => {
+    const key = await makeSiteKey(db, KEY, d, null)
+    const [, keyId, secret] = key.split('.')
+    const body = JSON.stringify({ type: 'submission', entryId: 7, formName: 'Home value request', pageUrl: 'https://example.com/home-value/', siteUrl: 'https://example.com', submittedAt: Math.floor(Date.now() / 1000), answers: [{ label: 'Name', value: 'Test Owner' }, { label: 'Email', value: 'test.owner@example.com' }, { label: 'Property address', value: '14 Fir Road' }] })
+    const time = String(Math.floor(Date.now() / 1000))
+    expect(await acceptSubmission({ db, connectionKey: KEY }, { keyId: keyId!, time, signature: signatureFor(secret!, time, body), body })).toEqual({ ok: true, kind: 'stored' })
+    const [queued] = await db.select().from(job).where(eq(job.kind, LEAD_FORM))
+    expect(Object.keys(queued!.payload)).toEqual(['submissionId'])
+    await workDueJobs({ ...deps, spotter: null })
+    const { alerts } = await leadAlerts(db, d)
+    expect(alerts.map((x) => [x.name, x.kindName, x.source])).toContainEqual(['Test Owner', 'Home value request', 'Website form: Home value request, on /home-value/'])
+  })
+
+  it('the worker holds no way to answer an alert for her, and sends nothing', () => {
+    const run = readFileSync(fileURLToPath(new globalThis.URL('../src/run.ts', import.meta.url)), 'utf8') + readFileSync(fileURLToPath(new globalThis.URL('../src/index.ts', import.meta.url)), 'utf8')
+    expect(run).not.toMatch(/notALead|openAlert|makeSiteKey|removeSite|\.send\(|drafts?\b/)
   })
 })

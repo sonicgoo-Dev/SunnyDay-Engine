@@ -6,11 +6,14 @@ import {
   LIST_JOBS,
   LIST_READ,
   LIST_SORT,
+  LEAD_FORM,
+  LEAD_LOOK,
   LIST_THINK,
   READ_EVERY_MINUTES,
   READ_MAILBOX,
   claimNext,
   enqueue,
+  ensureFormJobs,
   ensureReadsQueued,
   ensureRunJobs,
   fail,
@@ -19,6 +22,10 @@ import {
   giveUpOnPart,
   pickUpLeftOutMail,
   postpone,
+  queueLooks,
+  resumePausedLooks,
+  spotBatch,
+  takeInSubmission,
   timesWaited,
   noteMailboxProblem,
   noteRunProblem,
@@ -40,6 +47,7 @@ import {
   type ImapWindowReader,
   type Job,
   type ListDeps,
+  type Spotter,
   type Thinker,
   type WorkerSettings,
 } from '@sunnyday/shared'
@@ -53,6 +61,8 @@ export type WorkerDeps = {
   imapTexts?: ImapTextReader
   /** The AI List Builder asks. Null when no key is set: the AI is not switched on. */
   thinker?: Thinker | null
+  /** The AI the Lead Spotter asks (Build 5). Null when no key is set. */
+  spotter?: Spotter | null
   log?: (line: string) => void
 }
 
@@ -91,8 +101,28 @@ async function doJob(deps: WorkerDeps, j: Job): Promise<void> {
       // A connected mailbox is read again in a few minutes; sooner when it is still catching up.
       // One that is gone or needs reconnecting is left alone until the agent acts.
       if (result.outcome === 'read') await enqueue(deps.db, readJob(j.workspaceId, mailboxId, minutesFromNow(result.more ? 0 : READ_EVERY_MINUTES)))
+      // Lead capture (Build 5): what just arrived is handed to the Lead Spotter. Only when switched on in the host's settings.
+      if (result.outcome === 'read' && s.LEAD_CAPTURE === 'on') await queueLooks(deps.db, j.workspaceId)
       return
     }
+    case LEAD_LOOK: {
+      // Switched off since the job was queued: nothing is looked at.
+      if (s.LEAD_CAPTURE !== 'on') return finish(deps.db, j.id)
+      const outcome = await spotBatch({ db: deps.db, connectionKey: s.CONNECTION_KEY, google, fetch: deps.fetch, spotter: deps.spotter ?? null, ...(deps.imapTexts ? { imapTexts: deps.imapTexts } : {}) }, j.workspaceId).catch((err: unknown) => {
+        // An error from the AI could carry words from a message: only its kind is kept.
+        if (err instanceof Error && (err.name === 'GoogleBusy' || err.name === 'NoticeNotRead')) throw err
+        throw new AiDidNotAnswer(err)
+      })
+      await finish(deps.db, j.id)
+      if (outcome === 'more') await enqueue(deps.db, { workspaceId: j.workspaceId, kind: LEAD_LOOK, dedupe: 'look' })
+      return
+    }
+    // A website form submission, already stored inside the wall: the job holds its id only.
+    case LEAD_FORM:
+      await takeInSubmission({ db: deps.db, spotter: deps.spotter ?? null }, j.workspaceId, String(j.payload.submissionId ?? '')).catch((err: unknown) => {
+        throw new AiDidNotAnswer(err)
+      })
+      return finish(deps.db, j.id)
     // List Builder (Build 4): one page of a year's mail, then the next, each a short turn.
     case LIST_READ: {
       const outcome = await readRunPage(list, j.workspaceId, runId, mailboxId)
@@ -197,6 +227,12 @@ async function afterGivingUp(deps: WorkerDeps, j: Job): Promise<void> {
   const runId = String(j.payload.runId ?? '')
   if (j.kind === LIST_READ) return giveUpOnPart(deps.db, j.workspaceId, runId, String(j.payload.mailboxId ?? ''))
   if (j.kind === LIST_PEOPLE) return giveUpOnPart(deps.db, j.workspaceId, runId, GOOGLE_PART)
+  // Lead capture never stalls for good either: a look or a form that kept failing is tried again in an hour. Nothing is lost meanwhile.
+  if (j.kind === LEAD_LOOK) return enqueue(deps.db, { workspaceId: j.workspaceId, kind: LEAD_LOOK, dedupe: 'look', runAt: minutesFromNow(60) })
+  if (j.kind === LEAD_FORM) {
+    const submissionId = String(j.payload.submissionId ?? '')
+    return enqueue(deps.db, { workspaceId: j.workspaceId, kind: LEAD_FORM, payload: { submissionId }, dedupe: submissionId, runAt: minutesFromNow(60) })
+  }
   if (j.kind === LIST_SORT || j.kind === LIST_THINK) {
     await noteRunProblem(deps.db, j.workspaceId, runId, 'List Builder hit a problem and is trying again every hour. Nothing has been lost.')
     await enqueue(deps.db, { workspaceId: j.workspaceId, kind: j.kind, payload: { runId }, dedupe: runId, runAt: minutesFromNow(60) })
@@ -215,6 +251,12 @@ export async function keepHouse(deps: WorkerDeps): Promise<void> {
     await ensureRunJobs(deps.db, w.id)
     await resumePausedRuns({ db: deps.db, thinker: deps.thinker ?? null }, w.id)
     await tidyListMail(deps.db, w.id)
+    // Lead capture (Build 5): a form whose job was lost is handed over again; paused looks start again when the limit allows.
+    await ensureFormJobs(deps.db, w.id)
+    if (deps.settings.LEAD_CAPTURE === 'on') {
+      await queueLooks(deps.db, w.id)
+      await resumePausedLooks({ db: deps.db, spotter: deps.spotter ?? null }, w.id)
+    }
   }
   await tidyFinished(deps.db)
 }

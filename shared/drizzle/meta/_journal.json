@@ -50,6 +50,13 @@
       "when": 1795073515526,
       "tag": "0006_list_mail_sorted",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795905934503,
+      "tag": "0007_lead_capture",
+      "breakpoints": true
     }
   ]
 }

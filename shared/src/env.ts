@@ -54,6 +54,9 @@ const workerSchema = schema.pick({ DATABASE_URL: true, SENTRY_DSN: true, CONNECT
   // The Claude API key (Build 4). Only the worker holds it. Empty = the AI is
   // not switched on: List Builder still reads and sorts, then waits and says so.
   ANTHROPIC_API_KEY: z.string().default(''),
+  // Lead capture from mail (Build 5): "on" lets the Lead Spotter look at new mail, from that moment on.
+  // Empty = off. Set by hand in the host's settings, on Eric's go-ahead. Website forms do not depend on it.
+  LEAD_CAPTURE: z.enum(['', 'on']).default(''),
 })
 export type WorkerSettings = z.infer<typeof workerSchema>
 

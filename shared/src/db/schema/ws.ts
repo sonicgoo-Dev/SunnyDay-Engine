@@ -71,6 +71,10 @@ export const mailMessage = wsSchema.table(
     subject: text('subject'),
     excerpt: text('excerpt'),
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    // The message itself says it is a mailing (a newsletter, a notice). Build 5: such mail is never looked at as a lead.
+    bulk: boolean('bulk').notNull().default(false),
+    // Build 5: the Lead Spotter has been handed this message (or it never needed a look). Each message is handed over once.
+    leadSeen: boolean('lead_seen').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('mail_message_once').on(t.mailboxId, t.providerId), index('mail_message_recent').on(t.workspaceId, t.sentAt)],
@@ -234,9 +238,9 @@ export const customValue = wsSchema.table(
   (t) => [primaryKey({ columns: [t.contactId, t.fieldId] })],
 )
 
-export const STORY_KINDS = ['added', 'stage', 'note', 'found', 'household', 'put_away', 'brought_back'] as const
+export const STORY_KINDS = ['added', 'stage', 'note', 'found', 'household', 'put_away', 'brought_back', 'form'] as const
 export type StoryKind = (typeof STORY_KINDS)[number]
-export type StoryBody = { text?: string; side?: 'buyer' | 'seller'; from?: string | null; to?: string; was?: string; withName?: string; via?: 'list_builder' }
+export type StoryBody = { text?: string; side?: 'buyer' | 'seller'; from?: string | null; to?: string; was?: string; withName?: string; via?: 'list_builder' | 'lead_capture'; /** Build 5, rule 6: where a captured lead came from, written at the moment of capture. */ source?: string }
 
 /** The story: each thing that happened to this person, newest first. Emails are read from mail_message, not copied here. */
 export const storyEvent = wsSchema.table(
@@ -404,4 +408,118 @@ export const detailSource = wsSchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('detail_source_by_contact').on(t.contactId)],
+)
+
+// ---- Lead capture (Build 5) --------------------------------------------------
+
+/**
+ * The agent's website, connected through the SunnyDay add-on. One per
+ * workspace. The private key is sealed like a mailbox's way in; the add-on
+ * signs each submission with it, and SunnyDay never calls the site.
+ */
+export const siteConnection = wsSchema.table(
+  'site_connection',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    sealed: text('sealed').notNull(),
+    // The site's own address, as the add-on gave it with its first submission.
+    siteUrl: text('site_url'),
+    madeAt: timestamp('made_at', { withTimezone: true }).notNull().defaultNow(),
+    madeBy: text('made_by'),
+    lastReceivedAt: timestamp('last_received_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('site_connection_one').on(t.workspaceId)],
+)
+
+export const FORM_DOORS = ['addon', 'notice'] as const
+export type FormDoor = (typeof FORM_DOORS)[number]
+export type FormAnswer = { label: string; value: string }
+
+/**
+ * One website form submission, with every answer. It arrives by the add-on
+ * the moment it happens, or is read from the form's notice email when the
+ * add-on is down. The same submission is kept once (leads/capture.ts).
+ */
+export const formSubmission = wsSchema.table(
+  'form_submission',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    door: text('door', { enum: FORM_DOORS }).notNull(),
+    // The add-on: the site's own entry number. A notice: the mailbox and message it was read from. Kept once.
+    entryKey: text('entry_key').notNull(),
+    formName: text('form_name').notNull(),
+    pageUrl: text('page_url'),
+    answers: jsonb('answers').$type<FormAnswer[]>().notNull().default([]),
+    personName: text('person_name'),
+    personEmail: text('person_email'),
+    personPhone: text('person_phone'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    // Waiting for the worker, or taken in (a lead made, or joined to someone already known).
+    state: text('state', { enum: ['waiting', 'done'] }).notNull().default('waiting'),
+    contactId: uuid('contact_id').references(() => contact.id, { onDelete: 'set null' }),
+  },
+  (t) => [uniqueIndex('form_submission_once').on(t.workspaceId, t.door, t.entryKey), index('form_submission_by_contact').on(t.contactId), index('form_submission_recent').on(t.workspaceId, t.receivedAt)],
+)
+
+export const LEAD_KINDS = ['buyer', 'seller', 'relocating', 'home_value', 'plain'] as const
+export type LeadKind = (typeof LEAD_KINDS)[number]
+export const LEAD_DOORS = ['email', 'form', 'notice'] as const
+export type LeadDoor = (typeof LEAD_DOORS)[number]
+export const ALERT_STATES = ['waiting', 'opened', 'not_a_lead'] as const
+
+/** A "New lead" alert: one per lead captured, until she opens it or says "Not a lead". */
+export const leadAlert = wsSchema.table(
+  'lead_alert',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contact.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: LEAD_KINDS }).notNull(),
+    // One line on what they want.
+    line: text('line').notNull().default(''),
+    door: text('door', { enum: LEAD_DOORS }).notNull(),
+    // Rule 6: where it came from, in plain words, written at capture and never changed.
+    source: text('source').notNull(),
+    // The address the lead wrote from: what "Not a lead" keeps as the lesson.
+    fromEmail: text('from_email'),
+    unsure: boolean('unsure').notNull().default(false),
+    state: text('state', { enum: ALERT_STATES }).notNull().default('waiting'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+  },
+  (t) => [index('lead_alert_waiting').on(t.workspaceId, t.state), index('lead_alert_by_contact').on(t.contactId)],
+)
+
+/** An incoming message waiting for the Lead Spotter's look. No mail text. The row goes once it has been looked at. */
+export const leadCheck = wsSchema.table(
+  'lead_check',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    mailMessageId: uuid('mail_message_id')
+      .notNull()
+      .references(() => mailMessage.id, { onDelete: 'cascade' }),
+    // Why it is still waiting: the month's AI limit was reached, or the AI is not switched on.
+    pausedWhy: text('paused_why', { enum: ['limit', 'not_ready'] }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('lead_check_once').on(t.mailMessageId), index('lead_check_waiting').on(t.workspaceId, t.createdAt)],
+)
+
+/** What "Not a lead" taught, for this workspace only: mail from this address raises no alert again. */
+export const leadLesson = wsSchema.table(
+  'lead_lesson',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    address: text('address').notNull(),
+    contactId: uuid('contact_id').references(() => contact.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('lead_lesson_once').on(t.workspaceId, t.address)],
 )

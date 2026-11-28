@@ -1,9 +1,9 @@
 // The background worker: one process that works through the job list,
 // giving every workspace a fair turn. Its jobs: reading a connected mailbox
-// (Build 2), and List Builder's reading, sorting and AI look (Build 4). Exactly one worker runs; the job list is
+// (Build 2), List Builder's reading, sorting and AI look (Build 4), and lead capture's looks and website forms (Build 5). Exactly one worker runs; the job list is
 // built so a second would be safe, but there is no need for one.
 import * as Sentry from '@sentry/node'
-import { assertWallHolds, claudeThinker, openDb, readWorkerSettings, scrubReport } from '@sunnyday/shared'
+import { assertWallHolds, claudeSpotter, claudeThinker, openDb, readWorkerSettings, scrubReport } from '@sunnyday/shared'
 import { keepHouse, workDueJobs, type WorkerDeps } from './run.js'
 
 const PAUSE_MS = 5_000
@@ -16,8 +16,10 @@ async function main() {
   await assertWallHolds(db)
   // The Claude key lives only here, in the worker's settings (rule 7). Without it List Builder reads and sorts, then waits.
   const thinker = settings.ANTHROPIC_API_KEY ? claudeThinker(settings.ANTHROPIC_API_KEY) : null
-  const deps: WorkerDeps = { db, settings, fetch, thinker, log: (line) => console.log(line) }
-  if (!thinker) console.warn('[worker] ANTHROPIC_API_KEY is not set: List Builder reads and sorts mail, but its AI is not switched on.')
+  const spotter = settings.ANTHROPIC_API_KEY ? claudeSpotter(settings.ANTHROPIC_API_KEY) : null
+  const deps: WorkerDeps = { db, settings, fetch, thinker, spotter, log: (line) => console.log(line) }
+  console.log(settings.LEAD_CAPTURE === 'on' ? '[worker] Lead capture from mail is switched on.' : '[worker] Lead capture from mail is switched off (LEAD_CAPTURE is not "on"). Website forms are still taken in.')
+  if (!thinker) console.warn('[worker] ANTHROPIC_API_KEY is not set: List Builder reads and sorts mail, but its AI is not switched on, and the Lead Spotter waits.')
   if (!settings.CONNECTION_KEY) console.warn('[worker] CONNECTION_KEY is not set: the worker runs, but no mailbox can be read.')
   console.log('[worker] SunnyDay worker is ready.')
 

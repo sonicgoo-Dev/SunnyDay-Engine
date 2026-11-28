@@ -3,3 +3,4 @@
 export * from './contacts/rules.js'
 export * from './contacts/input.js'
 export * from './list/rules.js'
+export * from './leads/rules.js'

@@ -1,0 +1,158 @@
+// Making the lead. This is the ONE place lead capture makes a contact, and
+// it goes through addContactIn, the same code as Add by hand, so every
+// contact rule holds. Where the lead came from is written at this moment
+// and never changed (rule 6). The "New lead" alert is made in the same step.
+//
+// A test reads the code and fails if any other lead-capture file can make
+// a contact. Nothing here sends anything or drafts a reply (rule 2).
+import { and, eq, ne, sql } from 'drizzle-orm'
+import type { Spotter } from '../ai/claude.js'
+import { AiPausedError, aiBudget, withAiBudget } from '../ai/spend.js'
+import { addInput } from '../contacts/input.js'
+import type { FoundBy } from '../contacts/rules.js'
+import { addContactIn, refreshSearch } from '../contacts/store.js'
+import type { Db } from '../db/client.js'
+import { contact, formSubmission, leadAlert, storyEvent, type BuyerWants, type FormAnswer, type LeadDoor, type LeadKind, type SellerWants } from '../db/schema/index.js'
+import { inWorkspace, type InWorkspace } from '../db/workspace.js'
+import { phoneKey } from '../list/rules.js'
+import { whoIsKnown } from './known.js'
+import { formKind, formLine, personIn, sidesFor, leadSource, tidyLine, wantsFrom } from './rules.js'
+
+export const LEAD_SPOTTER = 'lead_spotter'
+
+export type NewLead = {
+  name: string | null
+  email: string | null
+  phone: string | null
+  kind: LeadKind
+  line: string
+  door: LeadDoor
+  source: string
+  unsure: boolean
+  foundBy: FoundBy
+  movingFrom?: string | undefined
+  when?: string | undefined
+  property?: string | undefined
+}
+
+/** One take-in at a time per workspace, so two doors bringing the same person at the same moment make one lead. */
+export const oneAtATime = (tx: InWorkspace, workspaceId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`lead:${workspaceId}`}))`)
+
+/** Makes the contact (a lead at the stage New) and its alert. The caller has already checked they are not known, inside the same transaction. */
+export async function captureLead(tx: InWorkspace, workspaceId: string, lead: NewLead): Promise<{ contactId: string; alertId: string }> {
+  const email = lead.email?.trim().toLowerCase() || null
+  // A name is needed for the page. With none in the message, the address stands in until she corrects it.
+  const fullName = (lead.name?.replace(/\s+/g, ' ').trim() || email || lead.phone || 'Name not given').slice(0, 200)
+  const base = { business: false as const, fullName, ...sidesFor(lead.kind), foundBy: lead.foundBy, partner: null }
+  // The same checks as Add by hand. A phone number or address that does not pass is left off rather than stopping the lead.
+  const tries = [{ ...base, phone: lead.phone, email }, { ...base, phone: null, email }, { ...base, phone: null, email: null }]
+  const input = tries.map((t) => addInput.safeParse(t)).find((p) => p.success)?.data
+  if (!input) throw new Error('a lead could not be made from what was given')
+  const { ids } = await addContactIn(tx, workspaceId, input, null, 'lead_capture')
+  const contactId = ids[0]!
+
+  const buyerWants: BuyerWants = lead.kind === 'relocating' ? { relocatingFrom: lead.movingFrom, timeframe: lead.when } : lead.kind === 'buyer' || lead.kind === 'plain' ? { timeframe: lead.when } : {}
+  const sellerWants: SellerWants = lead.kind === 'home_value' || lead.kind === 'seller' ? { property: lead.property, when: lead.when } : {}
+  const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '')) as T
+  await tx.update(contact).set({ buyerWants: clean(buyerWants), sellerWants: clean(sellerWants) }).where(eq(contact.id, contactId))
+  // Rule 6: the source goes into their story beside "added", at this moment.
+  await tx.update(storyEvent).set({ body: sql`${storyEvent.body} || ${JSON.stringify({ source: lead.source })}::jsonb` }).where(and(eq(storyEvent.contactId, contactId), eq(storyEvent.kind, 'added')))
+  await refreshSearch(tx, [contactId])
+  const [alert] = await tx
+    .insert(leadAlert)
+    .values({ workspaceId, contactId, kind: lead.kind, line: tidyLine(lead.line), door: lead.door, source: lead.source, fromEmail: email, unsure: lead.unsure })
+    .returning({ id: leadAlert.id })
+  return { contactId, alertId: alert!.id }
+}
+
+// ---- A website form submission -------------------------------------------------
+
+/** The add-on and the notice email may both bring one submission. Within this long of each other, from the same person on the same form, they are one. */
+const SAME_SUBMISSION_MS = 20 * 60_000
+
+export type TakeIn = 'lead' | 'joined' | 'card' | 'duplicate' | 'gone'
+
+/**
+ * Takes in one stored submission: a new lead, or (for someone already
+ * known) its answers join their page and no alert is raised. The same
+ * submission arriving by both doors is kept once.
+ *
+ * The Contact form does not say what the person wants, so its message is
+ * shown to the Lead Spotter for the kind and the one line. With no AI, or
+ * at the month's limit, it becomes a plain lead at once: a real person
+ * never waits on the AI.
+ */
+export async function takeInSubmission(deps: { db: Db; spotter?: Spotter | null }, workspaceId: string, submissionId: string): Promise<TakeIn> {
+  const { db } = deps
+  const first = await inWorkspace(db, workspaceId, async (tx) => {
+    const [s] = await tx.select().from(formSubmission).where(eq(formSubmission.id, submissionId))
+    if (!s || s.state !== 'waiting') return null
+    return { s, known: await whoIsKnown(tx, { email: s.personEmail, phone: s.personPhone, name: s.personName }, { lessons: false }) }
+  })
+  if (!first) return 'gone'
+  const { s } = first
+  const byName = formKind(s.formName)
+  let kind: LeadKind = byName === 'contact' ? 'plain' : byName
+  let line = formLine(kind, s.answers)
+  let unsure = false
+  const message = personIn(s.answers).message
+  if (byName === 'contact' && !first.known && message && deps.spotter && !(await aiBudget(db, workspaceId)).paused) {
+    try {
+      const out = await withAiBudget(db, workspaceId, LEAD_SPOTTER, () => deps.spotter!({ door: 'form', fromName: s.personName, fromEmail: s.personEmail, subject: s.formName, text: message.slice(0, 2000) }))
+      // Someone who filled in her form is shown whatever the AI thinks: at most it is marked "Not sure".
+      kind = out.kind
+      unsure = out.verdict !== 'lead'
+      line = tidyLine(out.line) || line
+    } catch (err) {
+      if (!(err instanceof AiPausedError)) throw err
+    }
+  }
+  return inWorkspace(db, workspaceId, async (tx) => {
+    await oneAtATime(tx, workspaceId)
+    const [now] = await tx.select().from(formSubmission).where(eq(formSubmission.id, submissionId)).for('update')
+    if (!now || now.state !== 'waiting') return 'gone'
+    if (await sameAsAnother(tx, now)) {
+      // The other door brought it first. This copy goes: the submission is kept once.
+      await tx.delete(formSubmission).where(eq(formSubmission.id, now.id))
+      return 'duplicate'
+    }
+    const known = await whoIsKnown(tx, { email: now.personEmail, phone: now.personPhone, name: now.personName }, { lessons: false })
+    const source = leadSource({ door: now.door === 'notice' ? 'notice' : 'form', formName: now.formName, pageUrl: now.pageUrl })
+    if (known?.how === 'contact') {
+      await tx.update(formSubmission).set({ state: 'done', contactId: known.contactId }).where(eq(formSubmission.id, now.id))
+      await tx.insert(storyEvent).values({ workspaceId, contactId: known.contactId, kind: 'form', body: { text: now.formName, source } })
+      return 'joined'
+    }
+    if (known?.how === 'card') {
+      // Their List Builder card stays where it is. The answers wait, and show on their page once she says Yes.
+      await tx.update(formSubmission).set({ state: 'done' }).where(eq(formSubmission.id, now.id))
+      return 'card'
+    }
+    const wants = wantsFrom(kind, now.answers)
+    const { contactId } = await captureLead(tx, workspaceId, { name: now.personName, email: now.personEmail, phone: now.personPhone, kind, line, door: now.door === 'notice' ? 'notice' : 'form', source, unsure, foundBy: 'website', ...wants })
+    await tx.update(formSubmission).set({ state: 'done', contactId }).where(eq(formSubmission.id, now.id))
+    return 'lead'
+  })
+}
+
+/** True when the other door has already brought this same submission. */
+async function sameAsAnother(tx: InWorkspace, s: typeof formSubmission.$inferSelect): Promise<boolean> {
+  const others = await tx
+    .select({ id: formSubmission.id, formName: formSubmission.formName, personEmail: formSubmission.personEmail, personPhone: formSubmission.personPhone, submittedAt: formSubmission.submittedAt })
+    .from(formSubmission)
+    .where(and(ne(formSubmission.id, s.id), ne(formSubmission.door, s.door), eq(formSubmission.state, 'done'), sql`${formSubmission.submittedAt} between ${new Date(s.submittedAt.getTime() - SAME_SUBMISSION_MS)} and ${new Date(s.submittedAt.getTime() + SAME_SUBMISSION_MS)}`))
+  const plain = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  return others.some((o) => {
+    const samePerson = (s.personEmail && o.personEmail === s.personEmail) || (!s.personEmail && !o.personEmail && s.personPhone && o.personPhone && phoneKey(o.personPhone) === phoneKey(s.personPhone))
+    // A notice may name the form a little differently ("New Relocation inquiry"): one name inside the other is the same form.
+    const a = plain(o.formName)
+    const b = plain(s.formName)
+    return Boolean(samePerson) && (a === b || a.includes(b) || b.includes(a))
+  })
+}
+
+/** The answers as stored: who filled it in, read from the answers themselves. */
+export function submissionRow(workspaceId: string, door: 'addon' | 'notice', entryKey: string, s: { formName: string; pageUrl: string | null; submittedAt: Date; answers: FormAnswer[] }) {
+  const who = personIn(s.answers)
+  return { workspaceId, door, entryKey, formName: s.formName, pageUrl: s.pageUrl, submittedAt: s.submittedAt, answers: s.answers, personName: who.name?.slice(0, 200) ?? null, personEmail: who.email?.slice(0, 320) ?? null, personPhone: who.phone?.slice(0, 40) ?? null }
+}
