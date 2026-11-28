@@ -51,49 +51,55 @@ In `ws`, each behind the wall in the same change:
   `CONNECTION_KEY`, like a mailbox's way in), the site's address, when
   the key was made, when a submission last arrived.
 - `form_submission`: one per website form submission. The form's name,
-  the page, every answer, when it arrived, by which door (add-on or
-  notice email), the site's own entry number when the add-on sent it,
+  the page, every answer, when it was filled in, by which door (add-on
+  or notice email), the site's own entry number when the add-on sent it,
   and the contact it belongs to. One entry number can be stored once.
 - `lead_alert`: one per new lead. The contact, the kind (buyer, seller,
   relocating, home value, plain), the one line on what they want, where
-  it came from (which mailbox, or which form and page), "Not sure" or
-  not, and her answer (waiting, opened, not a lead).
-- `lead_check`: one per incoming message the Spotter has to look at,
-  with how far it got (waiting, looked at, paused at the limit). No mail
-  text. Tidied away once looked at.
-- `lead_lesson`: what "Not a lead" taught: the sender's address, and
-  the whole sending domain only when the message was a mailing.
-- `workspace_setting` (or the existing settings row): the moment lead
-  capture was switched on for this workspace (decision 4).
+  it came from, "Not sure" or not, and her answer (waiting, opened, not
+  a lead).
+- `lead_check`: one per incoming message the Spotter has to look at, and
+  why it is still waiting if it is (the limit, or the AI not switched
+  on). No mail text. The row goes once the message has been looked at.
+- `lead_lesson`: what "Not a lead" taught: the sender's address.
+- `mail_message` gains two marks: `bulk` (the message says it is a
+  mailing) and `lead_seen` (handed to the Spotter once).
+- The moment lead capture was switched on is one row in the existing
+  `ws.setting` table (`lead_capture_since`).
 
-In `core` (no customer data): `site_key`, the public half of a key (a
-short id) and the workspace it belongs to, so the door can find the
-workspace before it is inside the wall.
+**Changed from the first plan, while building:**
+
+- No table outside the wall was needed. The key itself names its
+  workspace (`sd1.<workspace>.<secret>`), so the door goes straight
+  inside the wall to check it. One less place for anything to leak.
+- The lesson is the sender's address only, never a whole domain. A
+  domain lesson could have hidden a real lead from someone else at the
+  same company, and mailings never reach the Spotter anyway.
 
 ## Tasks
 
-- [ ] 1. **Rules, tests first** (`shared/src/leads/rules.ts`,
+- [x] 1. **Rules, tests first** (`shared/src/leads/rules.ts`,
   browser-safe): the four kinds and "plain lead"; the side and stage
   each goes in at (always New); which form is which kind (Contact is
   decided by its message); the fields each kind carries (relocating:
   where from, when; home value: address, timeframe); the words of the
   alert; the Zod checks for a submission and for her two answers.
-- [ ] 2. **Tables** (change 0007) and the wall on each; the wall test
+- [x] 2. **Tables** (change 0007) and the wall on each; the wall test
   widened to the new tables.
-- [ ] 3. **Who is already known, tests first**
+- [x] 3. **Who is already known, tests first**
   (`shared/src/leads/known.ts`): by whole email address, or by phone
   only when the name matches too (the same test as `linkKnown`). Known
   means: in Contacts (put away included), or holding a waiting List
   Builder card (decision 3), or on the lesson list. One function, used
   by all three doors, so the doors cannot disagree.
-- [ ] 4. **Making the lead, tests first** (`shared/src/leads/capture.ts`):
+- [x] 4. **Making the lead, tests first** (`shared/src/leads/capture.ts`):
   the one place a lead is made, through `addContactIn` (so every Contacts
   rule holds), with the source written at that moment (rule 6): the
   door, the mailbox or the form and page. A website form records "Your
   website"; an email records "Don't remember" unless the message plainly
   says. Makes the alert in the same step. A test proves this file and
   `confirm.ts` are the only two that make a contact without her typing it.
-- [ ] 5. **The Lead Spotter, tests first** (`shared/src/leads/spot.ts`,
+- [x] 5. **The Lead Spotter, tests first** (`shared/src/leads/spot.ts`,
   and a second prompt in `shared/src/ai/claude.ts`, `claude-haiku-5-5`):
   - Only mail that arrived after switch-on (decision 4), coming in, from
     someone not known (task 3).
@@ -108,7 +114,7 @@ workspace before it is inside the wall.
     at when the limit allows; nobody is paid for twice.
   - The same person writing to both mailboxes is one lead.
   - Nothing here says "unanswered", and nothing is drafted.
-- [ ] 6. **The website door, tests first** (`shared/src/leads/site.ts`,
+- [x] 6. **The website door, tests first** (`shared/src/leads/site.ts`,
   `app/src/routes/api/forms/fluent.ts`): one address the add-on posts
   to. It has no sign-in, so it proves itself another way: a key id, the
   time, and a signature of the message made with the private key.
@@ -120,7 +126,7 @@ workspace before it is inside the wall.
   to the short list in `app/test/guard.test.ts` that answers without a
   session. Eric decided it on Nov 28, 2026; the decision is written
   beside that list, and the address joins the list in this task.
-- [ ] 7. **The notice email, tests first** (`shared/src/leads/notice.ts`):
+- [x] 7. **The notice email, tests first** (`shared/src/leads/notice.ts`):
   recognise a form's notice by who sent it and its subject, read the
   submitter's name, email, phone and answers from its text (read, never
   kept beyond the answers), and treat it as the same submission the
@@ -128,14 +134,14 @@ workspace before it is inside the wall.
   second finds the person already known and adds nothing but what is
   missing. Built on made-up notices first; matched to one real notice
   only with Eric's go-ahead.
-- [ ] 8. **The key, tests first** (`shared/src/leads/site.ts`): made in
+- [x] 8. **The key, tests first** (`shared/src/leads/site.ts`): made in
   Settings by the agent only (never a helper), stored sealed. The
   written exception to rule 7: it is shown once so Eric can copy it, can
   be replaced at any time from Settings (the old one stops working at
   once), and is never shown again or written to a log. Tests: a second
   look at Settings does not return it; nothing the door or the worker
   logs or reports contains it.
-- [ ] 9. **"Not a lead" and Open, tests first**
+- [x] 9. **"Not a lead" and Open, tests first**
   (`shared/src/leads/answers.ts`): Open marks the alert seen and goes to
   the contact page. "Not a lead" deletes nothing: it moves the person to the
   closed stage "Not a lead" on whichever side they came in on (her tap,
@@ -144,21 +150,21 @@ workspace before it is inside the wall.
   and the next message from that sender raises nothing. She can bring
   them back from the contact page (the stage moves back to New and the
   lesson is taken away). Agent only. Lessons never leave the workspace (a wall test).
-- [ ] 10. **Worker**: the new job kinds (look at a message, take in a
+- [x] 10. **Worker**: the new job kinds (look at a message, take in a
   submission); a mailbox read queues a look for each new incoming
   message; housekeeping restarts paused looks when the limit allows.
   Lead capture runs only when the host setting that turns it on is set
   (by hand in Render), and the switch-on moment is written per workspace
   the first time.
-- [ ] 11. **Server functions** (`app/src/leads/*.functions.ts`), each
+- [x] 11. **Server functions** (`app/src/leads/*.functions.ts`), each
   behind `signedInOnly`, workspace from the session.
-- [ ] 12. **Screens**: the "New lead" alert at the top of Contacts and on
+- [x] 12. **Screens**: the "New lead" alert at the top of Contacts and on
   the Leads tab (name, kind, one line, where from, Open, Not a lead,
   "Not sure" when it is); the form's answers and the source on the
   contact page; "Your website" in Settings (connected or not, last
   received, the key shown once). Phone width, light and dark, no
   counts, no badges, no exclamation marks, no technical words.
-- [ ] 13. **The add-on** (`wordpress/sunnyday/`, PHP, its own folder,
+- [x] 13. **The add-on** (`wordpress/sunnyday/`, PHP, its own folder,
   nothing shared with the app's code): listens for a finished Fluent
   Forms submission and posts it over a secure connection with the
   signature; keeps a short waiting list and tries again if SunnyDay is
@@ -170,19 +176,24 @@ workspace before it is inside the wall.
   the page: no nonce, no token, no script, nothing that could expire in
   a cached page.** A test reads the add-on's files and fails if it puts
   anything into a page or uses a WordPress nonce outside its own
-  settings page; and the local check submits a form from a page copy
-  saved days earlier and still sees the submission sent. The Fluent Forms hook names are checked
+  settings page (`app/test/addon.test.ts`); and the add-on's real code
+  is run on a stand-in WordPress with a form filled in on a days-old
+  page copy, and what it posts is handed to SunnyDay's real door
+  (`shared/test/addon.test.ts`, needs PHP on this Mac). **Not done: a
+  run on a real local WordPress with Fluent Forms.** This Mac has no
+  WordPress; the first run on a real one is the install on her site. The Fluent Forms hook names are checked
   against its current documentation before writing. Tested on a local
   WordPress with Fluent Forms before it goes near the real site.
-- [ ] 14. **Self-check**: all tests, typecheck, build; the screens with
+- [x] 14. **Self-check**: all tests, typecheck, build; the screens with
   made-up leads on a local database; each "Done when" line as far as
   possible without the real site: four made-up submissions through the
   door, a stranger's email and a supplier newsletter through the
   Spotter with a pretend AI, the add-on off and a notice email in, a
   waiting-card sender, and a sender after "Not a lead". The real cost
   per message worked out from the made-up run.
-- [ ] 15. **Fresh reviewer**; fix what it finds.
-- [ ] 16. Help pages: `docs/help/new-leads.md`, and
+- [ ] 15. **Fresh reviewer**; fix what it finds. (Two readers: one for
+  the app, one for the WordPress add-on.)
+- [x] 16. Help pages: `docs/help/new-leads.md`, and
   `docs/help/website-add-on.md` with a line on page caches (a site
   behind a page cache can show visitors an old copy of a form page; the
   add-on does not mind, but a form plugin's own token-based spam
@@ -243,8 +254,35 @@ After Eric's go-ahead, in this order, each its own yes:
 Still true, and accepted as it stands: only the inbox is read, so a
 notice that ever lands in Spam is not seen.
 
+## Self-check (Nov 28, 2026)
+
+- All tests, the type check and the build pass.
+- The screens were opened on this Mac with made-up leads, at phone
+  width, light and dark: the alerts on Contacts and the Leads tab, the
+  paused line, Open, "Not a lead" (the person moved under "Not active"),
+  the form's answers and the source on the contact page, and "Your
+  website" in Settings (the key shown once, gone on the next visit).
+- The website door was tried with real requests on this Mac: a signed
+  one was accepted, a forged one refused.
+- "Done when", as far as possible without the real site: four made-up
+  forms through the door became four leads of the right kinds; a
+  stranger's email became a lead and a newsletter and a supplier did
+  not; with the add-on off a notice email became a lead once; a
+  waiting-card sender raised nothing; after "Not a lead" the next email
+  from that sender raised nothing and cost nothing.
+- **What one look costs** (worked out from the sizes in the made-up
+  run and the prices already in `claude.ts`): about a fiftieth of a
+  cent per email looked at. Only mail from strangers that is not a
+  mailing is looked at. At 30 such emails a day that is under 25 cents
+  a month, inside her $20 limit. To be checked against the first real
+  week.
+
 ## To verify by Eric, not provable here
 
-- The real add-on on the real site, and the four real forms.
-- One real notice email's exact wording.
+- The real add-on on the real site, and the four real forms. The add-on
+  has never run on a real WordPress.
+- One real notice email's exact wording. The reader was built on made-up
+  notices in the two usual layouts; her real one may differ.
+- The names Fluent Forms gives her forms' questions, which decide how
+  well "where from", "when" and "address" are picked out.
 - The real Claude call on real mail (a paid call, his to approve).
