@@ -1,11 +1,11 @@
-// The Settings screen as of Build 2: mail connections and the monthly AI
-// spending limit. More sections join in later builds.
+// The Settings screen: mail connections (Build 2), the website add-on's key
+// (Build 5) and the monthly AI spending limit. More sections join in later builds.
 import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import { removeMailbox, saveAiLimit, saveSecondMailbox } from './settings.functions'
+import { disconnectWebsiteFn, makeWebsiteKeyFn, removeMailbox, saveAiLimit, saveSecondMailbox } from './settings.functions'
 import { usualServerFor, type Done, type SettingsView } from './settings.schema'
 
 type Mailbox = SettingsView['mailboxes'][number]
@@ -54,6 +54,10 @@ export function SettingsScreen({ view, note }: { view: SettingsView; note?: Mail
             <p className="text-sm text-muted-foreground">Not connected.</p>
           )}
         </Part>
+      </Card>
+
+      <Card title="Your website" intro="A small SunnyDay add-on on your WordPress site sends each form a visitor fills in straight to SunnyDay, where it becomes a new lead. The add-on only sends. SunnyDay never reaches into your site.">
+        <Website site={view.site} canChange={view.canChange} ready={view.mailReady} />
       </Card>
 
       <Card title="AI spending" intro="Your agents cost a little each time they read or draft. This is the most they may spend in a month. At the limit they pause until you raise it or the next month starts.">
@@ -287,4 +291,141 @@ function AiLimit({ ai, canChange }: { ai: SettingsView['ai']; canChange: boolean
       )}
     </div>
   )
+}
+
+// ---- Your website (Build 5) --------------------------------------------------
+
+/**
+ * The add-on's key. It is shown once, straight after it is made, so it can
+ * be copied into the add-on. It is kept only in this screen's memory: a
+ * reload, or leaving the page, and it is gone for good. A new one can be
+ * made at any time; the old one stops working at once.
+ */
+function Website({ site, canChange, ready }: { site: SettingsView['site']; canChange: boolean; ready: boolean }) {
+  const router = useRouter()
+  const make = useServerFn(makeWebsiteKeyFn)
+  const remove = useServerFn(disconnectWebsiteFn)
+  const [key, setKey] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState<'replace' | 'remove' | null>(null)
+  const [said, setSaid] = useState<{ good: boolean; text: string } | null>(null)
+
+  async function makeKey() {
+    setBusy(true)
+    setSaid(null)
+    setAsking(null)
+    try {
+      const told = await make()
+      if (told.ok) setKey(told.key)
+      else setSaid({ good: false, text: told.message })
+    } catch {
+      setSaid({ good: false, text: 'The key was not made. Please try again.' })
+    }
+    setBusy(false)
+    await router.invalidate()
+  }
+  async function disconnect() {
+    setBusy(true)
+    setAsking(null)
+    setKey(null)
+    const done = await remove()
+    setBusy(false)
+    setSaid(done.ok ? { good: true, text: 'Your website is disconnected. The add-on can no longer send to SunnyDay. Your leads are untouched.' } : { good: false, text: done.message })
+    await router.invalidate()
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(key ?? '')
+      setSaid({ good: true, text: 'Copied. Paste it into the SunnyDay add-on on your website.' })
+    } catch {
+      setSaid({ good: false, text: 'Copying did not work here. Select the key and copy it by hand.' })
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 border-t pt-5">
+      {!site.connected ? (
+        <p className="text-sm text-muted-foreground">Not connected.</p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <p className="text-base font-semibold break-all">{site.siteUrl ?? 'A key has been made. Waiting to hear from the add-on.'}</p>
+          <p className="text-sm text-muted-foreground">{site.lastReceivedAt ? <LastHeard iso={site.lastReceivedAt} /> : 'No form has arrived yet.'}</p>
+        </div>
+      )}
+
+      {key && (
+        <div className="flex flex-col gap-3 rounded-md bg-secondary p-4 text-secondary-foreground">
+          <p className="text-sm font-semibold">Your add-on key. This is the only time it is shown.</p>
+          <p className="rounded-md bg-card px-3 py-2 font-mono text-sm break-all text-foreground select-all">{key}</p>
+          <p className="text-sm">Copy it now and paste it into the SunnyDay add-on on your website. If you lose it, make a new one here.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void copy()}>Copy the key</Button>
+            <Button variant="outline" onClick={() => setKey(null)}>
+              I have pasted it
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {said && <Notice good={said.good}>{said.text}</Notice>}
+      {!ready && <Notice>Website connections are being switched on. Check back shortly.</Notice>}
+
+      {canChange && ready && !key && asking === null && (
+        <div className="flex flex-wrap gap-2">
+          {site.connected ? (
+            <>
+              <Button variant="outline" onClick={() => setAsking('replace')} disabled={busy}>
+                Make a new key
+              </Button>
+              <Button variant="quiet" onClick={() => setAsking('remove')} disabled={busy}>
+                Disconnect
+              </Button>
+            </>
+          ) : (
+            <Button onClick={() => void makeKey()} disabled={busy}>
+              {busy ? 'Making the key' : 'Make an add-on key'}
+            </Button>
+          )}
+        </div>
+      )}
+      {asking === 'replace' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">Make a new key? The key in the add-on stops working at once, and forms will not reach SunnyDay until you paste the new one in.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void makeKey()} disabled={busy}>
+              Make a new key
+            </Button>
+            <Button variant="outline" onClick={() => setAsking(null)}>
+              Keep the current key
+            </Button>
+          </div>
+        </div>
+      )}
+      {asking === 'remove' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">Disconnect your website? Forms will stop reaching SunnyDay through the add-on. Your forms themselves, and their notice emails, keep working as before.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void disconnect()} disabled={busy}>
+              Disconnect
+            </Button>
+            <Button variant="outline" onClick={() => setAsking(null)}>
+              Stay connected
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** "Last form received today at 3:10 PM", in the reader's own clock. */
+function LastHeard({ iso }: { iso: string }) {
+  const [text, setText] = useState<string | null>(null)
+  useEffect(() => {
+    const when = new Date(iso)
+    const today = new Date().toDateString() === when.toDateString()
+    const time = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    setText(today ? `today at ${time}` : `${when.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`)
+  }, [iso])
+  return <>Last form received {text ?? 'recently'}.</>
 }

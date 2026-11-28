@@ -24,6 +24,7 @@ import { Route as InFrameNotesRouteImport } from './routes/_in/_frame/notes'
 import { Route as InFrameSettingsRouteImport } from './routes/_in/_frame/settings'
 import { Route as InFrameWebsiteRouteImport } from './routes/_in/_frame/website'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiFormsFluentRouteImport } from './routes/api/forms/fluent'
 import { Route as InFrameContactsContactIdRouteImport } from './routes/_in/_frame/contacts_.$contactId'
 import { Route as InFrameContactsBuildRouteImport } from './routes/_in/_frame/contacts_.build'
 import { Route as InFrameContactsNewRouteImport } from './routes/_in/_frame/contacts_.new'
@@ -103,6 +104,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFormsFluentRoute = ApiFormsFluentRouteImport.update({
+  id: '/api/forms/fluent',
+  path: '/api/forms/fluent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InFrameContactsContactIdRoute =
   InFrameContactsContactIdRouteImport.update({
     id: '/contacts_/$contactId',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof InFrameSettingsRoute
   '/website': typeof InFrameWebsiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/forms/fluent': typeof ApiFormsFluentRoute
   '/contacts/$contactId': typeof InFrameContactsContactIdRoute
   '/contacts/build': typeof InFrameContactsBuildRoute
   '/contacts/new': typeof InFrameContactsNewRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/settings': typeof InFrameSettingsRoute
   '/website': typeof InFrameWebsiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/forms/fluent': typeof ApiFormsFluentRoute
   '/contacts/$contactId': typeof InFrameContactsContactIdRoute
   '/contacts/build': typeof InFrameContactsBuildRoute
   '/contacts/new': typeof InFrameContactsNewRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_in/_frame/settings': typeof InFrameSettingsRoute
   '/_in/_frame/website': typeof InFrameWebsiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/forms/fluent': typeof ApiFormsFluentRoute
   '/_in/_frame/': typeof InFrameIndexRoute
   '/_in/_frame/contacts_/$contactId': typeof InFrameContactsContactIdRoute
   '/_in/_frame/contacts_/build': typeof InFrameContactsBuildRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/website'
     | '/api/auth/$'
+    | '/api/forms/fluent'
     | '/contacts/$contactId'
     | '/contacts/build'
     | '/contacts/new'
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/website'
     | '/api/auth/$'
+    | '/api/forms/fluent'
     | '/contacts/$contactId'
     | '/contacts/build'
     | '/contacts/new'
@@ -250,6 +261,7 @@ export interface FileRouteTypes {
     | '/_in/_frame/settings'
     | '/_in/_frame/website'
     | '/api/auth/$'
+    | '/api/forms/fluent'
     | '/_in/_frame/'
     | '/_in/_frame/contacts_/$contactId'
     | '/_in/_frame/contacts_/build'
@@ -264,6 +276,7 @@ export interface RootRouteChildren {
   NotInvitedRoute: typeof NotInvitedRoute
   SignInRoute: typeof SignInRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiFormsFluentRoute: typeof ApiFormsFluentRoute
   ApiMailGoogleCallbackRoute: typeof ApiMailGoogleCallbackRoute
   ApiMailGoogleStartRoute: typeof ApiMailGoogleStartRoute
 }
@@ -375,6 +388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/forms/fluent': {
+      id: '/api/forms/fluent'
+      path: '/api/forms/fluent'
+      fullPath: '/api/forms/fluent'
+      preLoaderRoute: typeof ApiFormsFluentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_in/_frame/contacts_/$contactId': {
       id: '/_in/_frame/contacts_/$contactId'
       path: '/contacts/$contactId'
@@ -462,6 +482,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotInvitedRoute: NotInvitedRoute,
   SignInRoute: SignInRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiFormsFluentRoute: ApiFormsFluentRoute,
   ApiMailGoogleCallbackRoute: ApiMailGoogleCallbackRoute,
   ApiMailGoogleStartRoute: ApiMailGoogleStartRoute,
 }

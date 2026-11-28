@@ -20,14 +20,13 @@ function filesUnder(dir: string): string[] {
 const code = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
 // The only addresses that answer without a session: the host's health
-// check, and sign-in itself. Adding one here is a decision, not a chore.
+// check, sign-in itself, and the website door. Adding one here is a
+// decision, not a chore.
 //
 // Decided by Eric, Nov 28, 2026 (Build 5): the website door, where the
 // SunnyDay add-on posts a form submission, needs no sign-in and proves
-// itself with the site's private key. It joins this list when Build 5
-// makes it (docs/plans/build-05-lead-capture.md, task 6); it is not here
-// yet because it does not exist yet.
-const OPEN_ADDRESSES = ['routes/healthz.ts', 'routes/api/auth/$.ts']
+// itself with the site's private key. The test below holds it to that.
+const OPEN_ADDRESSES = ['routes/healthz.ts', 'routes/api/auth/$.ts', 'routes/api/forms/fluent.ts']
 // Addresses the browser itself must travel to (the trip to Google and
 // back). Each checks the session in the function it hands the request to.
 const SELF_CHECKING = { 'routes/api/mail/google/start.ts': 'mail/connect.server.ts', 'routes/api/mail/google/callback.ts': 'mail/connect.server.ts' }
@@ -70,6 +69,26 @@ describe('server functions', () => {
         if (/Request\b/.test(fn.slice(0, fn.indexOf('{')))) expect(firstStatement, `${checker}: ${name}`).toMatch(/const me = await signedIn\(request\.headers\)/)
       }
     }
+  })
+
+  it('the website door does one thing: hands the request to the check of the site\'s key, and logs nothing', () => {
+    const route = code(join(SRC, 'routes/api/forms/fluent.ts'))
+    expect(route).toMatch(/handlers: \{ POST: \(\{ request \}\) => receiveForm\(request\) \}/)
+    expect(route).not.toMatch(/GET|PUT|DELETE/)
+    const door = code(join(SRC, 'leads/door.server.ts'))
+    // Everything it stores goes through acceptSubmission, which refuses whatever the key did not sign.
+    expect(door.match(/acceptSubmission\(/g)).toHaveLength(1)
+    expect(door).not.toMatch(/console\.|getDb\(\)\.(insert|update|delete|select|execute)|inWorkspace|signedIn/)
+  })
+
+  it('the add-on key reaches a screen from one place only, and only straight after it is made', () => {
+    const makers = all.filter((f) => /makeSiteKey\(/.test(code(f))).map((f) => f.slice(SRC.length + 1))
+    expect(makers).toEqual(['settings/settings.server.ts'])
+    const server = code(join(SRC, 'settings/settings.server.ts'))
+    expect(server.match(/makeSiteKey\(/g)).toHaveLength(1)
+    // What Settings reads on every visit has no key in it.
+    expect(server.split('export async function makeWebsiteKey')[0]).not.toMatch(/\bkey:/)
+    for (const f of all) expect(code(f), f).not.toMatch(/console\.(log|info|warn|error)\([^)]*\bkey\b/)
   })
 
   it('no page or component opens the database itself', () => {

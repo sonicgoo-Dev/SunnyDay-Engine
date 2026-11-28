@@ -3,7 +3,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { signedInOnly } from '@/auth/auth.functions'
 import { disconnectInput, limitInput, secondMailboxInput } from './settings.schema'
-import { changeAiLimit, connectSecondMailbox, disconnect, settingsView } from './settings.server'
+import { changeAiLimit, connectSecondMailbox, disconnect, disconnectWebsite, makeWebsiteKey, settingsView } from './settings.server'
 
 export const getSettingsView = createServerFn({ method: 'GET' })
   .middleware([signedInOnly])
@@ -23,3 +23,12 @@ export const removeMailbox = createServerFn({ method: 'POST' })
   .middleware([signedInOnly])
   .validator(disconnectInput)
   .handler(({ context, data }) => disconnect(context.me, data.mailboxId))
+
+// POST, so the key it answers with is never kept by a browser or a host as a remembered page.
+export const makeWebsiteKeyFn = createServerFn({ method: 'POST' })
+  .middleware([signedInOnly])
+  .handler(({ context }) => makeWebsiteKey(context.me))
+
+export const disconnectWebsiteFn = createServerFn({ method: 'POST' })
+  .middleware([signedInOnly])
+  .handler(({ context }) => disconnectWebsite(context.me))

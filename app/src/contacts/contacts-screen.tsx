@@ -1,9 +1,12 @@
 // The Contacts screen: three tabs (Clients, Leads, Business contacts), a
-// search box that looks through every detail, and anyone folded away
+// search box that looks through every detail, the "New lead" alerts (Build
+// 5) above everything, and anyone folded away
 // ("Not active", "Put away") at the bottom.
 import { IconSearch } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
+import { LeadAlerts } from '@/leads/lead-alerts'
+import type { LeadsView } from '@/leads/leads.schema'
 import { BuildCard, type Status } from '@/list/build-card'
 import { cn } from '@/lib/utils'
 import { SEARCH_LIMIT, TABS, businessRoleLabel, type Tab } from './contacts.schema'
@@ -27,7 +30,7 @@ const EMPTY: Record<Tab, string> = {
   business: 'No business contacts yet: lenders, title, inspectors, other agents and referral partners.',
 }
 
-export function ContactsScreen({ rows, search, list }: { rows: Row[]; search: ListSearch; list: Status }) {
+export function ContactsScreen({ rows, search, list, leads }: { rows: Row[]; search: ListSearch; list: Status; leads: LeadsView }) {
   const tab = search.tab ?? 'clients'
   const searching = Boolean(search.q)
   const active = rows.filter((r) => r.active)
@@ -36,6 +39,9 @@ export function ContactsScreen({ rows, search, list }: { rows: Row[]; search: Li
   return (
     <div className="flex max-w-3xl flex-col gap-5 px-4 py-8 md:px-12 md:py-12">
       <h1 className="text-3xl font-medium md:text-4xl">Contacts</h1>
+
+      {/* New leads come first: at the top of Contacts, whichever tab is open, the Leads tab included. */}
+      {!searching && !search.away && <LeadAlerts leads={leads} />}
 
       {!searching && !search.away && !list.hidden && <BuildCard status={list} />}
 

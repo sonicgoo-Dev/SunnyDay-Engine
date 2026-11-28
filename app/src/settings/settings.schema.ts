@@ -23,6 +23,11 @@ export type SettingsView = {
   mailReady: boolean
   mailboxes: Array<{ id: string; kind: 'gmail' | 'imap'; role: 'main' | 'read_only'; address: string; status: 'connected' | 'needs_reconnect'; lastReadAt: string | null; lastProblem: string | null; canReadContacts: boolean }>
   ai: { limitDollars: number; spentDollars: number; paused: boolean }
+  /** Her website, connected through the SunnyDay add-on (Build 5). Never the key. */
+  site: { connected: boolean; siteUrl: string | null; madeAt: string | null; lastReceivedAt: string | null }
 }
+
+/** The add-on key, handed over once, straight after it is made. */
+export type KeyMade = { ok: true; key: string } | { ok: false; message: string }
 
 export type Done = { ok: true } | { ok: false; message: string }

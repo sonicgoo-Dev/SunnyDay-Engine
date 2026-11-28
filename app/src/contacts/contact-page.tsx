@@ -36,6 +36,7 @@ export function ContactPageScreen({ view }: { view: View }) {
           {page.business ? (
             <>
               <PersonalPart key={`notes-${page.id}`} page={page} title="Notes" />
+              <FormsPart page={page} />
               <Card title="Deals worked together">
                 <Nothing>Coming with Deals: every sale you worked on together.</Nothing>
               </Card>
@@ -48,6 +49,7 @@ export function ContactPageScreen({ view }: { view: View }) {
               <PersonalPart key={`personal-${page.id}`} page={page} />
               <WantsPart key={`wants-${page.id}`} page={page} />
               <FoundPart key={`found-${page.id}`} page={page} />
+              <FormsPart page={page} />
               <OwnFieldsPart key={`own-${page.id}`} page={page} />
               <Card title="Their deals">
                 <Nothing>Coming with Deals: every purchase and sale, past and present.</Nothing>
@@ -301,6 +303,34 @@ function StageRow({ page, side, current }: { page: Page; side: Side; current: st
   )
 }
 
+// ---- What they filled in on her website (Build 5) ---------------------------
+
+/** Every answer from each website form this person filled in, newest first. Nothing here when there is none. */
+function FormsPart({ page }: { page: Page }) {
+  if (page.forms.length === 0) return null
+  return (
+    <Card title="From your website">
+      {page.forms.map((f) => (
+        <div key={f.id} className="flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
+          <p className="text-sm text-muted-foreground">
+            {f.source} · <When iso={f.at} />
+          </p>
+          <dl className="flex flex-col gap-2">
+            {f.answers
+              .filter((a) => a.value !== '')
+              .map((a, i) => (
+                <div key={i} className="flex flex-col">
+                  <dt className="text-sm font-semibold">{a.label}</dt>
+                  <dd className="break-words whitespace-pre-line text-base">{a.value}</dd>
+                </div>
+              ))}
+          </dl>
+        </div>
+      ))}
+    </Card>
+  )
+}
+
 // ---- The story -------------------------------------------------------------
 
 /** A date and time in her own clock. Filled in once the page is in the browser, which knows her time zone. */
@@ -320,7 +350,10 @@ function says(e: Item): { title: string; detail?: string | null } {
   const b = e.body
   switch (e.kind) {
     case 'added':
+      if (b.via === 'lead_capture') return { title: 'Came in as a new lead', detail: b.source ?? null }
       return { title: b.via === 'list_builder' ? 'Added from List Builder, after your Yes' : 'Added to your contacts', detail: b.text ? `Found you through: ${b.text}` : null }
+    case 'form':
+      return { title: `Filled in your website form: ${b.text ?? ''}`, detail: b.source ?? null }
     case 'stage':
       return b.to ? { title: `${b.side === 'seller' ? 'Seller' : 'Buyer'} stage: ${b.from ? `${b.from} to ${b.to}` : b.to}` } : { title: b.text ?? 'Stage changed' }
     case 'note':

@@ -7,25 +7,48 @@ import {
   disconnectMailbox,
   imapWayIn,
   listMailboxes,
+  makeSiteKey,
+  removeSite,
   saveImapConnection,
   setAiLimit,
+  siteStatus,
 } from '@sunnyday/shared'
 import type { Me } from '@/auth/auth.server'
 import { getDb, getSettings } from '@/server/db.server'
-import type { Done, SettingsView } from './settings.schema'
+import type { Done, KeyMade, SettingsView } from './settings.schema'
 
-const AGENT_ONLY: Done = { ok: false, message: 'Only the agent who owns this workspace can change this.' }
+const AGENT_ONLY = { ok: false as const, message: 'Only the agent who owns this workspace can change this.' }
 const NOT_READY: Done = { ok: false, message: 'Mail connections are not switched on yet.' }
 
 export async function settingsView(me: Me): Promise<SettingsView> {
   const db = getDb()
-  const [boxes, budget] = await Promise.all([listMailboxes(db, me.workspaceId), aiBudget(db, me.workspaceId)])
+  const [boxes, budget, site] = await Promise.all([listMailboxes(db, me.workspaceId), aiBudget(db, me.workspaceId), siteStatus(db, me.workspaceId)])
   return {
     canChange: me.role === 'agent',
     mailReady: getSettings().CONNECTION_KEY !== '',
     mailboxes: boxes.map((b) => ({ ...b, lastReadAt: b.lastReadAt?.toISOString() ?? null })),
     ai: { limitDollars: budget.limitCents / 100, spentDollars: Math.round(budget.spentCents) / 100, paused: budget.paused },
+    site,
   }
+}
+
+/**
+ * Makes the add-on key, or replaces it. A written exception to rule 7
+ * (Eric, Nov 28, 2026): the key is shown once so he can copy it, can be
+ * replaced at any time from Settings, and is never shown again or written
+ * to a log. Only the agent who owns the workspace can do this.
+ */
+export async function makeWebsiteKey(me: Me): Promise<KeyMade> {
+  if (me.role !== 'agent') return AGENT_ONLY
+  const connectionKey = getSettings().CONNECTION_KEY
+  if (!connectionKey) return { ok: false, message: 'Website connections are not switched on yet.' }
+  return { ok: true, key: await makeSiteKey(getDb(), connectionKey, me.workspaceId, me.userId) }
+}
+
+export async function disconnectWebsite(me: Me): Promise<Done> {
+  if (me.role !== 'agent') return AGENT_ONLY
+  await removeSite(getDb(), me.workspaceId)
+  return { ok: true }
 }
 
 export async function changeAiLimit(me: Me, dollars: number): Promise<Done> {
