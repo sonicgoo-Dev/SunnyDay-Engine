@@ -8,6 +8,7 @@
 // PHP or not.
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getContact, listContacts } from '../src/contacts/store.js'
 import { formSubmission, workspace } from '../src/db/schema/index.js'
@@ -16,6 +17,7 @@ import { leadAlerts } from '../src/leads/answers.js'
 import { takeInSubmission } from '../src/leads/capture.js'
 import { acceptSubmission, makeSiteKey } from '../src/leads/site.js'
 import { openTestDb } from './db.js'
+import { REAL_FORMS, realAddonAnswers } from './fixtures/fluent-notices.js'
 
 const HARNESS = fileURLToPath(new URL('../../wordpress/test/harness.php', import.meta.url))
 const hasPhp = (() => {
@@ -30,6 +32,10 @@ const hasPhp = (() => {
 type Post = { url: string; headers: Record<string, string>; body: string; timeout: number; sslverify: boolean }
 type Ran = {
   without_key: Post[]
+  before_choosing: { posts: number; guess: number[]; says_none_yet: boolean }
+  choice: { good: boolean; saved: number[] }
+  not_chosen: number
+  real_form: Post[]
   stale_page: Post[]
   asked_fluent_forms_for: string[][]
   spam: Post[]
@@ -101,6 +107,26 @@ describe.skipIf(!hasPhp)('the add-on, run for real against SunnyDay\'s door', ()
     expect((await leadAlerts(db, ws)).alerts[0]!.line).toBe('Moving from Denver, Colorado, June 2027')
     // Asked of Fluent Forms exactly as it asks itself, so its own remembered copy is shared and never narrowed.
     expect(ran.asked_fluent_forms_for.every((w) => JSON.stringify(w) === '["admin_label","raw"]')).toBe(true)
+  })
+
+  it('only the forms chosen on its settings page are sent; until a choice is saved, none are', () => {
+    // A key but no choice yet: nothing goes. The page's first guess leaves out the demo form and the newsletter sign-up.
+    expect(ran.before_choosing).toEqual({ posts: 0, guess: [3, 4, 5, 6], says_none_yet: true })
+    expect(ran.choice).toEqual({ good: true, saved: [3, 4, 5, 6] })
+    expect(ran.not_chosen).toBe(0)
+  })
+
+  it('her real Relocation inquiry form arrives with its real questions, and SunnyDay reads it rightly', async () => {
+    const [post] = ran.real_form
+    const sent = JSON.parse(post!.body) as { formName: string; answers: Array<{ label: string; value: string }> }
+    // Exactly what its notice email reads back to (shared/test/fixtures/fluent-notices.ts). The empty phone is left out.
+    expect(sent.answers).toEqual(realAddonAnswers(REAL_FORMS.relocation, { full_name: 'Test Realmover', email: 'test.realmover@example.com', moving_from: 'Denver, Colorado', timeline: 'June 2027', message: 'Two of us\nand a dog.' }))
+    expect(sent.formName).toBe(REAL_FORMS.relocation.title)
+    expect(await deliver(post!)).toEqual({ ok: true, kind: 'stored' })
+    const [row] = await inWorkspace(db, ws, (tx) => tx.select().from(formSubmission).where(eq(formSubmission.personEmail, 'test.realmover@example.com')))
+    expect(await takeInSubmission({ db, spotter: null }, ws, row!.id)).toBe('lead')
+    const [c] = await listContacts(db, ws, { q: 'test.realmover@example.com' })
+    expect((await getContact(db, ws, c!.id))!.buyerWants).toEqual({ relocatingFrom: 'Denver, Colorado', timeframe: 'June 2027' })
   })
 
   it('a changed message, or the same signature on other words, is refused', async () => {

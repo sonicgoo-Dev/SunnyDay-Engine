@@ -3,7 +3,7 @@
 // website add-on sends. Browser-safe: no database here, ever.
 import { z } from 'zod'
 // Types only: nothing of the database reaches the browser through this line.
-import type { FormAnswer, LeadDoor, LeadKind } from '../db/schema/ws.js'
+import type { AlertWhat, FormAnswer, LeadDoor, LeadKind } from '../db/schema/ws.js'
 
 /** What an alert calls each kind. A plain lead is one whose message fits none of the four. */
 export const LEAD_KIND_NAMES: Record<LeadKind, string> = {
@@ -36,6 +36,24 @@ export function formKind(formName: string): LeadKind | 'contact' {
   if (/buy/.test(n)) return 'buyer'
   if (/sell|listing/.test(n)) return 'seller'
   return 'contact'
+}
+
+/**
+ * A general contact form often asks what the person is interested in
+ * ("Buying", "Selling", "Relocating", "Something else"). That answer says
+ * the kind of lead, with no AI needed. Null when the form does not ask, or
+ * the answer is none of these words.
+ */
+export function kindFromInterest(answers: FormAnswer[]): LeadKind | null {
+  const said = answers.find((a) => /interested in|i am looking to|i want to|how can (i|we) help|reason for/i.test(a.label) && a.value !== '')?.value.toLowerCase()
+  // A choice is a few words. A sentence typed into a box with such a label is a message, not a choice.
+  if (said === undefined || said.length > 40 || said.includes('\n')) return null
+  if (/relocat|moving/.test(said)) return 'relocating'
+  if (/home value|worth/.test(said)) return 'home_value'
+  if (/sell/.test(said)) return 'seller'
+  if (/buy/.test(said)) return 'buyer'
+  // "Something else", or anything not understood: a plain lead, said by the person themselves.
+  return 'plain'
 }
 
 /** "/relocation/guide" from a page's full address; null when there is none worth showing. */
@@ -97,19 +115,21 @@ export function personIn(answers: FormAnswer[]): { name: string | null; email: s
   const first = by(/first\s*name/i)
   const last = by(/last\s*name/i)
   const name = (first || last ? [first, last].filter(Boolean).join(' ') : by(/^(your\s+|full\s+)?names?$/i) ?? by(/name/i, (v) => v !== '' && !EMAIL.test(v) && v.length < 120))?.replace(/\s+/g, ' ').trim() || null
-  const message = by(/message|comment|question|tell us|details|how can|anything else|notes?/i)
+  const message = by(/message|comment|question|tell us|details|how can|anything|should know|looking for|notes?/i)
   return { name, email, phone, message }
 }
 
 const short = (v: string | null | undefined, max = 300) => v?.replace(/\s+/g, ' ').trim().slice(0, max) || undefined
 
 /** The answers a kind of lead carries, read from the form by what each question is called. */
-export function wantsFrom(kind: LeadKind, answers: FormAnswer[]): { movingFrom?: string | undefined; when?: string | undefined; property?: string | undefined } {
+export function wantsFrom(kind: LeadKind, answers: FormAnswer[]): { movingFrom?: string | undefined; when?: string | undefined; property?: string | undefined; towns?: string | undefined } {
   const by = (re: RegExp, not?: RegExp) => short(answers.find((a) => re.test(a.label) && !(not && not.test(a.label)) && a.value !== '')?.value)
-  const when = by(/when|time\s*-?frame|timeline|how soon|move date|planning to/i)
+  const when = by(/when|time\s*-?frame|timeline|how soon|move date|start date|planning to/i)
   if (kind === 'relocating') return { movingFrom: by(/(moving|relocating|coming|move)\s+from|where .*from|current (city|location|state|town)|from where/i), when }
   if (kind === 'home_value' || kind === 'seller') return { property: by(/address|property|home location|street/i, /e-?mail/i), when }
-  return { when }
+  // A buyer's form may ask where they are looking ("Where are you looking?"). Not "What are you looking for?", which is their message.
+  const towns = by(/where are you looking|which (area|town)|preferred (area|town|location)|^(area|town|city)s?$/i)
+  return { when, towns: towns && /^not sure/i.test(towns) ? undefined : towns }
 }
 
 /** One line on what they want, made from a form's own answers. No AI needed. */
@@ -123,9 +143,10 @@ export function formLine(kind: LeadKind, answers: FormAnswer[]): string {
         ? [w.property && `Home value for ${w.property}`, w.when]
         : kind === 'seller'
           ? [w.property && `Selling ${w.property}`, w.when]
-          : [w.when]
+          : [w.towns && `Looking in ${w.towns}`, w.when]
   const made = parts.filter(Boolean).join(', ')
-  return tidyLine(made || message || '')
+  // A buyer's or a plain lead's own words say more than a place name does.
+  return tidyLine((kind === 'buyer' || kind === 'plain' ? message || made : made || message) || '')
 }
 
 /** One line for a screen: one line, no exclamation marks, not too long. */
@@ -135,7 +156,12 @@ export const tidyLine = (s: string) => s.replace(/\s+/g, ' ').replace(/!+/g, '.'
 
 export type AlertView = {
   id: string
-  contactId: string
+  /** new: a new lead. form_known: a website form from someone already in Contacts. form_card: one from someone with a waiting List Builder card. */
+  what: AlertWhat
+  /** Null only for form_card: they are not a contact yet. */
+  contactId: string | null
+  /** For form_card: the form's answers, shown straight away. Empty otherwise (they are on the person's page). */
+  answers: FormAnswer[]
   name: string
   kind: LeadKind
   kindName: string

@@ -8,4 +8,5 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 delete_option('sunnyday_leads_key');
 delete_option('sunnyday_leads_status');
 delete_option('sunnyday_leads_queue');
+delete_option('sunnyday_leads_forms');
 wp_clear_scheduled_hook('sunnyday_leads_retry');

@@ -3,4 +3,4 @@
 export { alertRef, type AlertView, type LeadsView } from '@sunnyday/shared/rules'
 
 export type Done = { ok: true } | { ok: false; message: string }
-export type Opened = { ok: true; contactId: string } | { ok: false; message: string }
+export type Opened = { ok: true; contactId: string | null } | { ok: false; message: string }

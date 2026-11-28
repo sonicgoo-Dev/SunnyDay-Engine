@@ -16,7 +16,7 @@ import { contact, formSubmission, leadAlert, storyEvent, type BuyerWants, type F
 import { inWorkspace, type InWorkspace } from '../db/workspace.js'
 import { phoneKey } from '../list/rules.js'
 import { whoIsKnown } from './known.js'
-import { formKind, formLine, personIn, sidesFor, leadSource, tidyLine, wantsFrom } from './rules.js'
+import { formKind, formLine, kindFromInterest, personIn, sidesFor, leadSource, tidyLine, wantsFrom } from './rules.js'
 
 export const LEAD_SPOTTER = 'lead_spotter'
 
@@ -33,13 +33,14 @@ export type NewLead = {
   movingFrom?: string | undefined
   when?: string | undefined
   property?: string | undefined
+  towns?: string | undefined
 }
 
 /** One take-in at a time per workspace, so two doors bringing the same person at the same moment make one lead. */
 export const oneAtATime = (tx: InWorkspace, workspaceId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`lead:${workspaceId}`}))`)
 
 /** Makes the contact (a lead at the stage New) and its alert. The caller has already checked they are not known, inside the same transaction. */
-export async function captureLead(tx: InWorkspace, workspaceId: string, lead: NewLead): Promise<{ contactId: string; alertId: string }> {
+export async function captureLead(tx: InWorkspace, workspaceId: string, lead: NewLead, submissionId: string | null = null): Promise<{ contactId: string; alertId: string }> {
   const email = lead.email?.trim().toLowerCase() || null
   // A name is needed for the page. With none in the message, the address stands in until she corrects it.
   const fullName = (lead.name?.replace(/\s+/g, ' ').trim() || email || lead.phone || 'Name not given').slice(0, 200)
@@ -51,7 +52,7 @@ export async function captureLead(tx: InWorkspace, workspaceId: string, lead: Ne
   const { ids } = await addContactIn(tx, workspaceId, input, null, 'lead_capture')
   const contactId = ids[0]!
 
-  const buyerWants: BuyerWants = lead.kind === 'relocating' ? { relocatingFrom: lead.movingFrom, timeframe: lead.when } : lead.kind === 'buyer' || lead.kind === 'plain' ? { timeframe: lead.when } : {}
+  const buyerWants: BuyerWants = lead.kind === 'relocating' ? { relocatingFrom: lead.movingFrom, timeframe: lead.when } : lead.kind === 'buyer' || lead.kind === 'plain' ? { timeframe: lead.when, towns: lead.towns } : {}
   const sellerWants: SellerWants = lead.kind === 'home_value' || lead.kind === 'seller' ? { property: lead.property, when: lead.when } : {}
   const clean = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '')) as T
   await tx.update(contact).set({ buyerWants: clean(buyerWants), sellerWants: clean(sellerWants) }).where(eq(contact.id, contactId))
@@ -60,7 +61,7 @@ export async function captureLead(tx: InWorkspace, workspaceId: string, lead: Ne
   await refreshSearch(tx, [contactId])
   const [alert] = await tx
     .insert(leadAlert)
-    .values({ workspaceId, contactId, kind: lead.kind, line: tidyLine(lead.line), door: lead.door, source: lead.source, fromEmail: email, unsure: lead.unsure })
+    .values({ workspaceId, contactId, what: 'new', submissionId, kind: lead.kind, line: tidyLine(lead.line), door: lead.door, source: lead.source, fromEmail: email, unsure: lead.unsure })
     .returning({ id: leadAlert.id })
   return { contactId, alertId: alert!.id }
 }
@@ -72,15 +73,22 @@ const SAME_SUBMISSION_MS = 20 * 60_000
 
 export type TakeIn = 'lead' | 'joined' | 'card' | 'duplicate' | 'gone'
 
+
 /**
- * Takes in one stored submission: a new lead, or (for someone already
- * known) its answers join their page and no alert is raised. The same
- * submission arriving by both doors is kept once.
+ * Takes in one stored submission. The same submission arriving by both
+ * doors is kept once. Then (Eric, Nov 28, 2026):
+ *  - someone new: a new lead, with a "New lead" alert;
+ *  - someone already in Contacts: no second contact and no change of
+ *    stage; the answers join their page and their story, and an alert
+ *    says "Website form from [name]" and opens their existing page;
+ *  - someone with a waiting List Builder card: the card stays where it
+ *    is, and an alert shows the form's answers straight away.
  *
- * The Contact form does not say what the person wants, so its message is
+ * A general Contact form says what the person wants by its "I'm
+ * interested in" answer. When a form has no such question, its message is
  * shown to the Lead Spotter for the kind and the one line. With no AI, or
- * at the month's limit, it becomes a plain lead at once: a real person
- * never waits on the AI.
+ * at the month's limit, it is a plain lead at once: a real person never
+ * waits on the AI.
  */
 export async function takeInSubmission(deps: { db: Db; spotter?: Spotter | null }, workspaceId: string, submissionId: string): Promise<TakeIn> {
   const { db } = deps
@@ -92,11 +100,12 @@ export async function takeInSubmission(deps: { db: Db; spotter?: Spotter | null 
   if (!first) return 'gone'
   const { s } = first
   const byName = formKind(s.formName)
-  let kind: LeadKind = byName === 'contact' ? 'plain' : byName
+  const saidSo = byName === 'contact' ? kindFromInterest(s.answers) : null
+  let kind: LeadKind = byName === 'contact' ? (saidSo ?? 'plain') : byName
   let line = formLine(kind, s.answers)
   let unsure = false
   const message = personIn(s.answers).message
-  if (byName === 'contact' && !first.known && message && deps.spotter && !(await aiBudget(db, workspaceId)).paused) {
+  if (byName === 'contact' && saidSo === null && !first.known && message && deps.spotter && !(await aiBudget(db, workspaceId)).paused) {
     try {
       const out = await withAiBudget(db, workspaceId, LEAD_SPOTTER, () => deps.spotter!({ door: 'form', fromName: s.personName, fromEmail: s.personEmail, subject: s.formName, text: message.slice(0, 2000) }))
       // Someone who filled in her form is shown whatever the AI thinks: at most it is marked "Not sure".
@@ -119,9 +128,12 @@ export async function takeInSubmission(deps: { db: Db; spotter?: Spotter | null 
     // The add-on is proven to be her site, so its forms always count. A notice is only an email, so the lesson list applies to it.
     const known = await whoIsKnown(tx, { email: now.personEmail, phone: now.personPhone, name: now.personName }, { lessons: now.door === 'notice' })
     const source = leadSource({ door: now.door === 'notice' ? 'notice' : 'form', formName: now.formName, pageUrl: now.pageUrl })
+    const door: LeadDoor = now.door === 'notice' ? 'notice' : 'form'
     if (known?.how === 'contact') {
+      // No second contact, and their stage is not touched: the answers join their page and their story, and she is told.
       await tx.update(formSubmission).set({ state: 'done', contactId: known.contactId }).where(eq(formSubmission.id, now.id))
       await tx.insert(storyEvent).values({ workspaceId, contactId: known.contactId, kind: 'form', body: { text: now.formName, source } })
+      await tx.insert(leadAlert).values({ workspaceId, contactId: known.contactId, what: 'form_known', submissionId: now.id, kind, line: tidyLine(line), door, source, fromEmail: now.personEmail, unsure: false })
       return 'joined'
     }
     if (known?.how === 'lesson') {
@@ -129,12 +141,14 @@ export async function takeInSubmission(deps: { db: Db; spotter?: Spotter | null 
       return 'gone'
     }
     if (known?.how === 'card') {
-      // Their List Builder card stays where it is. The answers wait, and show on their page once she says Yes.
+      // Their List Builder card stays where it is. The alert shows the form's answers straight away;
+      // they also show on the person's page once she says Yes to the card.
       await tx.update(formSubmission).set({ state: 'done' }).where(eq(formSubmission.id, now.id))
+      await tx.insert(leadAlert).values({ workspaceId, contactId: null, what: 'form_card', submissionId: now.id, personName: (now.personName ?? now.personEmail ?? 'Someone').slice(0, 200), kind, line: tidyLine(line), door, source, fromEmail: now.personEmail, unsure: false })
       return 'card'
     }
     const wants = wantsFrom(kind, now.answers)
-    const { contactId } = await captureLead(tx, workspaceId, { name: now.personName, email: now.personEmail, phone: now.personPhone, kind, line, door: now.door === 'notice' ? 'notice' : 'form', source, unsure, foundBy: 'website', ...wants })
+    const { contactId } = await captureLead(tx, workspaceId, { name: now.personName, email: now.personEmail, phone: now.personPhone, kind, line, door, source, unsure, foundBy: 'website', ...wants }, now.id)
     await tx.update(formSubmission).set({ state: 'done', contactId }).where(eq(formSubmission.id, now.id))
     return 'lead'
   })
@@ -149,10 +163,15 @@ async function sameAsAnother(tx: InWorkspace, s: typeof formSubmission.$inferSel
   const plain = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
   return others.some((o) => {
     const samePerson = (s.personEmail && o.personEmail === s.personEmail) || (!s.personEmail && !o.personEmail && s.personPhone && o.personPhone && phoneKey(o.personPhone) === phoneKey(s.personPhone))
-    // A notice may name the form a little differently ("New Relocation inquiry"): one name inside the other is the same form.
+    // The two doors may name one form differently (the form is called "Contact"; its notice says "Website message").
+    // So: the same kind of form, or one name inside the other. A different kind of form is a different submission.
     const a = plain(o.formName)
     const b = plain(s.formName)
-    return Boolean(samePerson) && (a === b || a.includes(b) || b.includes(a))
+    // Two general forms are the same only when each is plainly "the contact form" by name.
+    const general = /^(website )?(contact|message|contact (form|us|me)|get in touch)$/
+    const kind = formKind(o.formName)
+    const sameForm = a.includes(b) || b.includes(a) || (kind === formKind(s.formName) && (kind !== 'contact' || (general.test(a) && general.test(b))))
+    return Boolean(samePerson) && sameForm
   })
 }
 

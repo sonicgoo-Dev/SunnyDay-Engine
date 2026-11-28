@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       SunnyDay Leads
- * Description:       Sends each Fluent Forms submission to your SunnyDay CRM the moment it happens, so it becomes a new lead. It only sends. It changes nothing on your site.
- * Version:           1.0.1
+ * Description:       Sends submissions of the Fluent Forms you choose to your SunnyDay CRM the moment they happen, so each becomes a new lead. It only sends. It changes nothing on your site.
+ * Version:           1.1.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SunnyDay CRM
@@ -10,12 +10,16 @@
  * Text Domain:       sunnyday-leads
  *
  * WHAT THIS ADD-ON DOES
- *  - After Fluent Forms has saved a submission, it posts that submission's
- *    answers, the form's name and the page to SunnyDay over a secure
- *    connection, signed with the private key from SunnyDay's Settings.
+ *  - After Fluent Forms has saved a submission of a form you have chosen
+ *    on the settings page, it posts that submission's answers, the form's
+ *    name and the page to SunnyDay over a secure connection, signed with
+ *    the private key from SunnyDay's Settings. Forms you have not chosen
+ *    (a newsletter sign-up, a demo form) are never sent. Until you choose,
+ *    nothing is sent.
  *  - If SunnyDay cannot be reached, it keeps the submission in a short
  *    waiting list and tries again, for up to a day.
- *  - It shows one settings page: connected or not, and when it last sent.
+ *  - It shows one settings page: connected or not, which forms are sent,
+ *    and when it last sent.
  *
  * WHAT IT NEVER DOES
  *  - It never changes a page, a form or a setting of the site or of Fluent Forms.
@@ -37,6 +41,7 @@ if (!defined('ABSPATH')) {
 const SUNNYDAY_LEADS_OPTION_KEY    = 'sunnyday_leads_key';
 const SUNNYDAY_LEADS_OPTION_STATUS = 'sunnyday_leads_status';
 const SUNNYDAY_LEADS_OPTION_QUEUE  = 'sunnyday_leads_queue';
+const SUNNYDAY_LEADS_OPTION_FORMS  = 'sunnyday_leads_forms';
 const SUNNYDAY_LEADS_RETRY_HOOK    = 'sunnyday_leads_retry';
 const SUNNYDAY_LEADS_DEFAULT_URL   = 'https://app.sunnydaycrm.com/api/forms/fluent';
 const SUNNYDAY_LEADS_MAX_WAITING   = 50;
@@ -89,6 +94,40 @@ function sunnyday_leads_note($changes)
 // older name for the same moment; listening to both would send twice.
 add_action('fluentform/submission_inserted', 'sunnyday_leads_on_submission', 20, 3);
 
+/** The forms chosen on the settings page, by Fluent Forms' own number. Null until a choice has been saved. */
+function sunnyday_leads_chosen_forms()
+{
+    $chosen = get_option(SUNNYDAY_LEADS_OPTION_FORMS, null);
+    return is_array($chosen) ? array_map('intval', $chosen) : null;
+}
+
+/** The site's Fluent Forms, as number and name. A look-up only. Empty when Fluent Forms cannot say. */
+function sunnyday_leads_all_forms()
+{
+    $forms = array();
+    try {
+        if (function_exists('wpFluent')) {
+            // Fluent Forms may hand back a plain list or a collection: either is walked the same way.
+            $rows = wpFluent()->table('fluentform_forms')->select(array('id', 'title'))->get();
+            foreach ((is_array($rows) || $rows instanceof \Traversable) ? $rows : array() as $row) {
+                if (is_object($row) && isset($row->id)) {
+                    $forms[(int) $row->id] = isset($row->title) ? trim(wp_strip_all_tags((string) $row->title)) : '';
+                }
+            }
+        }
+    } catch (\Throwable $e) {
+        return array();
+    }
+    ksort($forms);
+    return $forms;
+}
+
+/** A first guess at which forms bring leads: not a demo form, and not a newsletter sign-up. Only a suggestion; nothing is sent until it is saved. */
+function sunnyday_leads_looks_like_lead_form($title)
+{
+    return !preg_match('/demo|subscri|newsletter|sign\s*-?up|unsubscribe|test\b/i', (string) $title);
+}
+
 /**
  * Runs on the server after Fluent Forms has saved a submission. Nothing
  * here can stop or change the submission: every failure is caught, and the
@@ -103,6 +142,12 @@ function sunnyday_leads_on_submission($entry_id, $form_data, $form)
 {
     try {
         if (sunnyday_leads_key_parts() === null) {
+            return;
+        }
+        // Only the forms chosen on the settings page. Until a choice is saved, none.
+        $chosen  = sunnyday_leads_chosen_forms();
+        $form_id = (is_object($form) && isset($form->id)) ? (int) $form->id : 0;
+        if ($chosen === null || !in_array($form_id, $chosen, true)) {
             return;
         }
         $body = sunnyday_leads_body($entry_id, $form_data, $form);
@@ -481,7 +526,7 @@ function sunnyday_leads_menu()
     add_options_page('SunnyDay Leads', 'SunnyDay Leads', 'manage_options', 'sunnyday-leads', 'sunnyday_leads_page_html');
 }
 
-/** Saving the key, or checking the connection. Only a site administrator, and only from this page's own form. */
+/** Saving the key or the choice of forms, or checking the connection. Only a site administrator, and only from this page's own form. */
 function sunnyday_leads_handle_post()
 {
     if (!current_user_can('manage_options') || empty($_POST['sunnyday_leads_action'])) {
@@ -489,6 +534,16 @@ function sunnyday_leads_handle_post()
     }
     check_admin_referer('sunnyday_leads_settings');
     $action = sanitize_key(wp_unslash($_POST['sunnyday_leads_action']));
+    if ($action === 'forms') {
+        // Only forms that really exist on this site are kept.
+        $known  = sunnyday_leads_all_forms();
+        $ticked = (isset($_POST['sunnyday_leads_forms']) && is_array($_POST['sunnyday_leads_forms'])) ? array_map('intval', wp_unslash($_POST['sunnyday_leads_forms'])) : array();
+        $chosen = array_values(array_unique(array_filter($ticked, function ($id) use ($known) {
+            return isset($known[$id]);
+        })));
+        update_option(SUNNYDAY_LEADS_OPTION_FORMS, $chosen, false);
+        return array('good' => true, 'text' => $chosen ? 'Saved. Only the forms you ticked are sent to SunnyDay.' : 'Saved. No form is ticked, so nothing is sent to SunnyDay.');
+    }
     if ($action === 'save') {
         $key = isset($_POST['sunnyday_leads_new_key']) ? trim(sanitize_text_field(wp_unslash($_POST['sunnyday_leads_new_key']))) : '';
         if ($key === '') {
@@ -539,6 +594,14 @@ function sunnyday_leads_page_html()
     $result  = isset($status['last_result']) ? (string) $status['last_result'] : '';
     $waiting = count(sunnyday_leads_waiting());
     $forms   = defined('FLUENTFORM') || function_exists('wpFluentForm');
+    $all     = sunnyday_leads_all_forms();
+    $chosen  = sunnyday_leads_chosen_forms();
+    $sent    = array();
+    foreach ((array) $chosen as $id) {
+        if (isset($all[$id])) {
+            $sent[] = $all[$id] !== '' ? $all[$id] : ('Form ' . $id);
+        }
+    }
     ?>
     <div class="wrap">
         <h1>SunnyDay Leads</h1>
@@ -572,6 +635,18 @@ function sunnyday_leads_page_html()
                 </td>
             </tr>
             <tr>
+                <th scope="row">Forms sent</th>
+                <td>
+                    <?php if ($chosen === null) : ?>
+                        <strong>None yet.</strong> Choose your forms below and save. Until then nothing is sent.
+                    <?php elseif (!$sent) : ?>
+                        <strong>None.</strong> No form is ticked below, so nothing is sent.
+                    <?php else : ?>
+                        <?php echo esc_html(implode(', ', $sent)); ?>
+                    <?php endif; ?>
+                </td>
+            </tr>
+            <tr>
                 <th scope="row">Last sent</th>
                 <td><?php echo !empty($status['last_sent']) ? esc_html(sunnyday_leads_when($status['last_sent'])) : 'Nothing has been sent yet.'; ?></td>
             </tr>
@@ -588,6 +663,27 @@ function sunnyday_leads_page_html()
             </tr>
             <?php endif; ?>
         </table>
+
+        <h2>Which forms to send</h2>
+        <p>Tick the forms that bring you leads. Leave out anything else, such as a newsletter sign-up or a demo form. Only ticked forms are sent to SunnyDay.<?php echo $chosen === null ? ' The ticks below are a first guess: check them, then save. Nothing is sent until you do.' : ''; ?></p>
+        <?php if (!$all) : ?>
+            <p><em>No Fluent Forms were found on this site.</em></p>
+        <?php else : ?>
+        <form method="post">
+            <?php wp_nonce_field('sunnyday_leads_settings'); ?>
+            <input type="hidden" name="sunnyday_leads_action" value="forms" />
+            <?php foreach ($all as $id => $title) : ?>
+                <?php $ticked = $chosen === null ? sunnyday_leads_looks_like_lead_form($title) : in_array($id, $chosen, true); ?>
+                <p style="margin:.3em 0;">
+                    <label>
+                        <input type="checkbox" name="sunnyday_leads_forms[]" value="<?php echo esc_attr((string) $id); ?>"<?php echo $ticked ? ' checked="checked"' : ''; ?> />
+                        <?php echo esc_html($title !== '' ? $title : ('Form ' . $id)); ?>
+                    </label>
+                </p>
+            <?php endforeach; ?>
+            <?php submit_button('Save these forms', 'primary', 'submit', false); ?>
+        </form>
+        <?php endif; ?>
 
         <h2><?php echo $has_key ? 'Replace the key' : 'Your SunnyDay key'; ?></h2>
         <p>In SunnyDay, open Settings, find "Your website" and make a key. Copy it and paste it here. A saved key is never shown again on this page.</p>

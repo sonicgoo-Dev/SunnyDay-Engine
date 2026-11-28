@@ -11,7 +11,7 @@ const AGENT_ONLY = { ok: false as const, message: 'Only the agent who owns this 
 
 export const leadsView = async (me: Me): Promise<LeadsView> => ({ ...(await leadAlerts(getDb(), me.workspaceId)), canChange: me.role === 'agent' })
 
-async function answer(me: Me, work: () => Promise<{ contactId: string }>): Promise<Opened> {
+async function answer(me: Me, work: () => Promise<{ contactId: string | null }>): Promise<Opened> {
   if (me.role !== 'agent') return AGENT_ONLY
   try {
     return { ok: true, ...(await work()) }

@@ -18,6 +18,15 @@ namespace FluentForm\App\Modules\Form {
         public static function getEntryInputs($form, $with = array('admin_label', 'raw'))
         {
             self::$asked[] = $with;
+            // Her real Relocation inquiry form (form 5): the field names and questions as they are on her site.
+            if (is_object($form) && (int) $form->id === 5) {
+                $real = array('full_name' => array('input_text', 'Name'), 'email' => array('input_email', 'Email'), 'phone' => array('phone', 'Phone'), 'moving_from' => array('input_text', 'Where are you moving from?'), 'timeline' => array('input_text', 'Rough timeline or start date'), 'message' => array('textarea', 'Message'));
+                $out = array();
+                foreach ($real as $name => $f) {
+                    $out[$name] = array('element' => $f[0], 'admin_label' => $f[1], 'raw' => array('element' => $f[0], 'settings' => array('label' => $f[1], 'admin_field_label' => '')));
+                }
+                return $out;
+            }
             $field = function ($element, $label, $admin = '') {
                 return array('element' => $element, 'admin_label' => $admin ?: ($label ?: $element), 'raw' => array('element' => $element, 'settings' => array('label' => $label, 'admin_field_label' => $admin)));
             };
@@ -54,7 +63,15 @@ namespace {
     $GLOBALS['sd_admin'] = true;
 
     class WP_Error {}
-    class SdTable { public function table($name) { return $this; } public function find($id) { return isset($GLOBALS['sd_rows'][$id]) ? (object) $GLOBALS['sd_rows'][$id] : null; } }
+    // Fluent Forms' own tables: its saved submissions, and its list of forms (the first tester's real six).
+    $GLOBALS['sd_forms'] = array(1 => 'Contact Form Demo', 2 => 'Subscription Form', 3 => 'Contact', 4 => 'Home value request', 5 => 'Relocation inquiry', 6 => 'Buyer inquiry');
+    class SdTable {
+        private $name = '';
+        public function table($name) { $this->name = $name; return $this; }
+        public function select($columns) { return $this; }
+        public function find($id) { return isset($GLOBALS['sd_rows'][$id]) ? (object) $GLOBALS['sd_rows'][$id] : null; }
+        public function get() { $out = array(); if ($this->name === 'fluentform_forms') { foreach ($GLOBALS['sd_forms'] as $id => $title) { $out[] = (object) array('id' => (string) $id, 'title' => $title); } } return new \ArrayObject($out); }
+    }
     function wpFluent() { return new SdTable(); }
     function add_action($hook, $fn, $priority = 10, $args = 1) { $GLOBALS['sd_hooks'][$hook][] = $fn; }
     function add_filter($hook, $fn, $priority = 10, $args = 1) { $GLOBALS['sd_hooks'][$hook][] = $fn; }
@@ -79,6 +96,7 @@ namespace {
     function sanitize_text_field($text) { return trim(strip_tags($text)); }
     function wp_unslash($value) { return $value; }
     function esc_html($text) { return htmlspecialchars((string) $text); }
+    function esc_attr($text) { return htmlspecialchars((string) $text); }
     function wp_nonce_field($action) { echo '<input type="hidden" name="_wpnonce" value="admin-only" />'; }
     function submit_button($text, $type = 'primary', $name = 'submit', $wrap = true) { echo '<button>' . htmlspecialchars($text) . '</button>'; }
     function wp_date($format, $when) { return gmdate('Y-m-d H:i', $when); }
@@ -93,10 +111,10 @@ namespace {
 
     require __DIR__ . '/../sunnyday-leads/sunnyday-leads.php';
 
-    $submit = function ($entry, $title, $data, $row = array()) {
+    $submit = function ($entry, $title, $data, $row = array(), $form_id = 3) {
         $GLOBALS['sd_rows'][$entry] = array_merge(array('status' => 'unread', 'created_at' => '2026-11-28 15:00:0' . ($entry % 10), 'source_url' => ''), $row);
         $form = new stdClass();
-        $form->id = 3;
+        $form->id = $form_id;
         $form->title = $title;
         foreach ($GLOBALS['sd_hooks']['fluentform/submission_inserted'] as $fn) { $fn($entry, $data, $form); }
     };
@@ -110,6 +128,28 @@ namespace {
     $out['without_key'] = $take();
 
     update_option('sunnyday_leads_key', $argv[1]);
+
+    // 1b. A key, but no forms chosen yet: still nothing is sent. The page offers a first guess, unsaved.
+    $submit(2, 'Contact', $who('Nochoice', 'nochoice@example.com'));
+    $_POST = array();
+    ob_start();
+    sunnyday_leads_page_html();
+    $html = ob_get_clean();
+    preg_match_all('/value="(\d+)" checked/', $html, $guess);
+    $out['before_choosing'] = array('posts' => count($take()), 'guess' => array_map('intval', $guess[1]), 'says_none_yet' => strpos($html, 'None yet.') !== false);
+
+    // 1c. The choice is saved from the settings page: her four lead forms. A number that is no form of this site is not kept.
+    $_POST = array('sunnyday_leads_action' => 'forms', 'sunnyday_leads_forms' => array('3', '4', '5', '6', '99'));
+    $said = sunnyday_leads_handle_post();
+    $out['choice'] = array('good' => $said['good'], 'saved' => get_option('sunnyday_leads_forms'));
+    $_POST = array();
+
+    // 1d. A form that was not chosen (her newsletter sign-up, form 2) is never sent; a chosen one is.
+    $submit(3, 'Subscription Form', $who('Subscriber', 'subscriber@example.com'), array(), 2);
+    $out['not_chosen'] = count($take());
+    // Her real Relocation inquiry form, with its real field names and questions.
+    $submit(51, 'Relocation inquiry', array('full_name' => 'Test Realmover', 'email' => 'test.realmover@example.com', 'phone' => '', 'moving_from' => 'Denver, Colorado', 'timeline' => 'June 2027', 'message' => "Two of us\nand a dog.", '_wp_http_referer' => '/relocation/'), array('source_url' => 'https://amysite.example/relocation/'), 5);
+    $out['real_form'] = $take();
 
     // 2. A form filled in on a page copy saved days ago: the page's own token and time are stale,
     //    and the add-on neither reads nor needs them. Field names are Fluent Forms' own ("input_text",

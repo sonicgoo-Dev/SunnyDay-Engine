@@ -7,7 +7,7 @@
 // belong to her workspace alone. Delete for good stays in Build 22.
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
-import { contact, contactWay, leadAlert, leadCheck, leadLesson, storyEvent } from '../db/schema/index.js'
+import { contact, contactWay, formSubmission, leadAlert, leadCheck, leadLesson, storyEvent } from '../db/schema/index.js'
 import { inWorkspace } from '../db/workspace.js'
 import { refreshSearch } from '../contacts/store.js'
 import { LEAD_KIND_NAMES, type AlertView } from './rules.js'
@@ -25,24 +25,26 @@ export const NOT_A_LEAD = 'Not a lead'
 export async function leadAlerts(db: Db, workspaceId: string): Promise<{ alerts: AlertView[]; waiting: number; pausedWhy: 'limit' | 'not_ready' | null }> {
   return inWorkspace(db, workspaceId, async (tx) => {
     const rows = await tx
-      .select({ id: leadAlert.id, contactId: leadAlert.contactId, name: contact.fullName, kind: leadAlert.kind, line: leadAlert.line, source: leadAlert.source, unsure: leadAlert.unsure, at: leadAlert.createdAt })
+      .select({ id: leadAlert.id, what: leadAlert.what, contactId: leadAlert.contactId, fullName: contact.fullName, personName: leadAlert.personName, kind: leadAlert.kind, line: leadAlert.line, source: leadAlert.source, unsure: leadAlert.unsure, at: leadAlert.createdAt, answers: formSubmission.answers })
       .from(leadAlert)
-      .innerJoin(contact, eq(contact.id, leadAlert.contactId))
+      .leftJoin(contact, eq(contact.id, leadAlert.contactId))
+      .leftJoin(formSubmission, eq(formSubmission.id, leadAlert.submissionId))
       .where(eq(leadAlert.state, 'waiting'))
       .orderBy(sql`${leadAlert.createdAt} desc`)
       .limit(50)
     const paused = await tx.select({ why: leadCheck.pausedWhy, n: sql<number>`count(*)::int` }).from(leadCheck).where(isNotNull(leadCheck.pausedWhy)).groupBy(leadCheck.pausedWhy)
     const waiting = paused.reduce((sum, p) => sum + p.n, 0)
     return {
-      alerts: rows.map((r) => ({ ...r, kindName: LEAD_KIND_NAMES[r.kind], at: r.at.toISOString() })),
+      // The answers ride along only for someone who has no page yet; everyone else's are on their page.
+      alerts: rows.map(({ fullName, personName, answers, ...r }) => ({ ...r, name: fullName ?? personName ?? 'Someone', answers: r.what === 'form_card' ? (answers ?? []).filter((a) => a.value !== '') : [], kindName: LEAD_KIND_NAMES[r.kind], at: r.at.toISOString() })),
       waiting,
       pausedWhy: waiting === 0 ? null : paused.some((p) => p.why === 'limit') ? 'limit' : 'not_ready',
     }
   })
 }
 
-/** She opened the lead: the alert has done its work. Returns the contact to show. */
-export async function openAlert(db: Db, workspaceId: string, alertId: string): Promise<{ contactId: string }> {
+/** She opened it, or tapped Done: the alert has done its work. Returns the page to show, if the person has one. */
+export async function openAlert(db: Db, workspaceId: string, alertId: string): Promise<{ contactId: string | null }> {
   return inWorkspace(db, workspaceId, async (tx) => {
     const [a] = await tx.select().from(leadAlert).where(eq(leadAlert.id, alertId)).for('update')
     if (!a) throw new LeadRefused(GONE)
@@ -60,6 +62,8 @@ export async function notALead(db: Db, workspaceId: string, alertId: string, byU
   return inWorkspace(db, workspaceId, async (tx) => {
     const [a] = await tx.select().from(leadAlert).where(eq(leadAlert.id, alertId)).for('update')
     if (!a || a.state === 'not_a_lead') throw new LeadRefused(GONE)
+    // Only a new lead can be "Not a lead". Someone she already knows is never closed from an alert.
+    if (a.what !== 'new' || a.contactId === null) throw new LeadRefused('This person is already in your contacts, so they are not closed from here. Open their page to change their stage.')
     const [c] = await tx.select().from(contact).where(eq(contact.id, a.contactId)).for('update')
     if (!c) throw new LeadRefused(GONE)
     for (const side of ['buyer', 'seller'] as const) {

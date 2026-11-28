@@ -32,9 +32,9 @@ describe('the SunnyDay add-on for WordPress', () => {
       expect(text, f).not.toMatch(/wp_create_nonce|wp_verify_nonce|check_ajax_referer|wp_ajax_|admin-ajax|admin_post_nopriv/)
     }
     // The only tokens anywhere are on the one admin settings form.
-    expect(main.match(/wp_nonce_field\('sunnyday_leads_settings'\)/g)).toHaveLength(3)
+    expect(main.match(/wp_nonce_field\('sunnyday_leads_settings'\)/g)).toHaveLength(4)
     expect(main.match(/check_admin_referer\('sunnyday_leads_settings'\)/g)).toHaveLength(1)
-    expect(main.match(/nonce/g)).toHaveLength(3)
+    expect(main.match(/nonce/g)).toHaveLength(4)
   })
 
   it('works on the server only, after Fluent Forms has saved the submission, and listens once', () => {
@@ -42,6 +42,14 @@ describe('the SunnyDay add-on for WordPress', () => {
     expect(hooks).toEqual(["'admin_menu'", "'cron_schedules'", "'fluentform/submission_inserted'", 'SUNNYDAY_LEADS_RETRY_HOOK'])
     // The older name fires at the same moment; listening to it too would send every form twice.
     expect(main).not.toMatch(/fluentform_submission_inserted|before_insert_submission|fluentform\/validation|fluentform\/rendering/)
+  })
+
+  it('sends only the forms chosen on its settings page, and none until a choice is saved', () => {
+    const handler = main.slice(main.indexOf('function sunnyday_leads_on_submission'), main.indexOf('function sunnyday_leads_flatten'))
+    // The choice is asked before anything of the submission is read or sent.
+    expect(handler.indexOf('sunnyday_leads_chosen_forms()')).toBeGreaterThan(-1)
+    expect(handler.indexOf('sunnyday_leads_chosen_forms()')).toBeLessThan(handler.indexOf('sunnyday_leads_body('))
+    expect(handler).toMatch(/\$chosen === null \|\| !in_array\(\$form_id, \$chosen, true\)/)
   })
 
   it('never lets a fault of its own reach the visitor or the form, and never keeps a visitor waiting', () => {
@@ -69,15 +77,17 @@ describe('the SunnyDay add-on for WordPress', () => {
     for (const f of files) expect(code(f), f).not.toMatch(/register_rest_route|rest_api_init|add_rewrite_rule|xmlrpc|wp_ajax|admin_post/)
   })
 
-  it('changes no page, form or setting but its own three, and publishes nothing', () => {
+  it('changes no page, form or setting but its own four, and publishes nothing', () => {
     for (const f of files) {
       const text = code(f)
       const written = [...text.matchAll(/(?:update|add|delete)_option\(\s*([^,)]+)/g)].map((m) => m[1]!.trim())
-      for (const name of written) expect(name, f).toMatch(/^(SUNNYDAY_LEADS_OPTION_(KEY|STATUS|QUEUE)|'sunnyday_leads_(key|status|queue)')$/)
+      for (const name of written) expect(name, f).toMatch(/^(SUNNYDAY_LEADS_OPTION_(KEY|STATUS|QUEUE|FORMS)|'sunnyday_leads_(key|status|queue|forms)')$/)
       expect(text, f).not.toMatch(/wp_insert_post|wp_update_post|wp_publish_post|wp_delete_post|wp_schedule_single_event|\$wpdb|->insert\(|->update\(|->delete\(|update_post_meta|update_user_meta|wp_insert_user|file_put_contents|fwrite|unlink|eval\(|base64_decode|update_site_option/)
     }
     // Reading Fluent Forms' own record of a submission is a look-up, nothing more.
-    expect(main.match(/wpFluent\(\)/g)).toHaveLength(1)
+    // Two look-ups of Fluent Forms' own tables, and no more: one saved submission, and the list of forms for the settings page.
+    expect(main.match(/wpFluent\(\)/g)).toHaveLength(2)
+    expect(main).not.toMatch(/wpFluent\(\)->table\([^)]*\)->(insert|update|delete|where)/)
     // The form's fields are asked for the way Fluent Forms itself asks, so its remembered copy is never replaced by a narrower one.
     expect(main).toMatch(/call_user_func\(array\(\$parser, 'getEntryInputs'\), \$form, array\('admin_label', 'raw'\)\)/)
     expect(main).not.toMatch(/getShortCodeInputs|method_exists/)
@@ -106,6 +116,6 @@ describe('the SunnyDay add-on for WordPress', () => {
   it('removes its own settings, and nothing else, when deleted', () => {
     const gone = code('uninstall.php')
     expect(gone).toMatch(/WP_UNINSTALL_PLUGIN/)
-    expect(gone.match(/delete_option\(/g)).toHaveLength(3)
+    expect(gone.match(/delete_option\(/g)).toHaveLength(4)
   })
 })

@@ -253,11 +253,12 @@ describe('the worker and lead capture', () => {
     return { result: { ...NOT_SURE, verdict: 'lead', kind: 'buyer', line: 'Wants to buy a home in Sequim.' }, costDollars: 0.0003 }
   }
   let uid = 0
-  // One new message from a stranger on every read.
+  // One new message from a stranger on every read, sent a moment before it is read (as real mail is).
+  // Dated at the very instant of the read, a message could tie with the moment of switch-on, and the test would pass or fail by luck.
   const strangers: ImapReader = async (_w, _cursor, opts) => {
     if (opts.folder === 'sent' || opts.cap === 0) return { uidValidity: opts.folder === 'sent' ? '' : '1', lastUid: uid, more: false, messages: [] }
     uid++
-    return { uidValidity: '1', lastUid: uid, more: false, messages: [{ providerId: `1:${uid}`, threadId: null, direction: 'in', fromName: `Stranger ${uid}`, fromEmail: `stranger${uid}@example.com`, toLine: 'd@example.com', subject: 'Looking to buy', excerpt: null, sentAt: new Date(), bulk: false }] }
+    return { uidValidity: '1', lastUid: uid, more: false, messages: [{ providerId: `1:${uid}`, threadId: null, direction: 'in', fromName: `Stranger ${uid}`, fromEmail: `stranger${uid}@example.com`, toLine: 'd@example.com', subject: 'Looking to buy', excerpt: null, sentAt: new Date(Date.now() - 20), bulk: false }] }
   }
   const texts: ImapTextReader = async (_w, ids) => new Map(ids.map((id) => [id, 'We would like to buy a home in Sequim. SECRETWORD']))
   const on = { ...settings, LEAD_CAPTURE: 'on' as const }
@@ -287,6 +288,8 @@ describe('the worker and lead capture', () => {
     // The first pass with the switch on is the moment of switch-on. What was read before it, and in it, came earlier: never looked at.
     await untilQuiet({ ...deps, settings: on, imap: strangers, imapTexts: texts, spotter, log: (l) => lines.push(l) })
     expect(asked).toEqual([])
+    // Real mail is sent a little before it is read. Here that is 20 thousandths of a second, so the next read must come later than that.
+    await new Promise((r) => setTimeout(r, 60))
     await db.update(job).set({ runAt: new Date() }).where(eq(job.status, 'queued'))
     await untilQuiet({ ...deps, settings: on, imap: strangers, imapTexts: texts, spotter, log: (l) => lines.push(l) })
     expect(asked).toEqual(['stranger3@example.com'])

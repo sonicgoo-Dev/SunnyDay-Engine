@@ -4,8 +4,10 @@
 //
 // Known means: already in Contacts (put away or closed included), or
 // holding a waiting List Builder card (Eric, Nov 28, 2026: their card stays
-// where it is and no alert is raised), or on the "Not a lead" lesson list.
-import { and, eq, isNull, or, sql } from 'drizzle-orm'
+// where it is), or on the "Not a lead" lesson list. What is done about a
+// known person is the caller's business: an email raises nothing; a website
+// form raises an alert (capture.ts).
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { contact, contactWay, leadAlert, leadLesson, listPerson } from '../db/schema/index.js'
 import type { InWorkspace } from '../db/workspace.js'
 import { phoneKey } from '../list/rules.js'
@@ -30,8 +32,8 @@ export async function whoIsKnown(tx: InWorkspace, who: { email: string | null; p
     const [way] = await tx.select({ contactId: contactWay.contactId }).from(contactWay).where(and(eq(contactWay.kind, 'email'), eq(contactWay.value, email))).limit(1)
     if (way) return { how: 'contact', contactId: way.contactId }
     // An address the Contacts page could not keep (an unusual one) is still remembered on the alert it made: no second lead.
-    const [made] = await tx.select({ contactId: leadAlert.contactId }).from(leadAlert).where(eq(leadAlert.fromEmail, email)).limit(1)
-    if (made) return { how: 'contact', contactId: made.contactId }
+    const [made] = await tx.select({ contactId: leadAlert.contactId }).from(leadAlert).where(and(eq(leadAlert.fromEmail, email), isNotNull(leadAlert.contactId))).limit(1)
+    if (made?.contactId) return { how: 'contact', contactId: made.contactId }
   }
   const key = who.phone ? phoneKey(who.phone) : ''
   if (key.length >= 7 && who.name) {

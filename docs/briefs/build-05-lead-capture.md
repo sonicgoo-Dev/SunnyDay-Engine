@@ -40,6 +40,21 @@ whichever kind its message fits, or a plain lead.
   Build 22.
 - Someone already in Contacts who writes again is never a new lead; the
   email joins their story.
+- A website form from someone already known is always told to her
+  (Eric, Nov 28, 2026):
+  - From someone already in Contacts: an alert that says "Website form
+    from [name]" and opens their existing page. No second contact is
+    made and their stage never moves backward. The form's answers join
+    their story.
+  - From someone with a waiting List Builder card: an alert that shows
+    the form's answers straight away. Their card stays where it is.
+- The add-on sends only the forms chosen on its settings page (Eric,
+  Nov 28, 2026). On amyhempelrealty.com those are forms 3 to 6: Contact,
+  Home value request, Relocation inquiry, Buyer inquiry. Form 1 (a demo)
+  and form 2 (a newsletter sign-up) are not lead forms.
+- The Contact form's "I'm interested in" answer sets the kind of lead:
+  Buying is a buyer, Selling a seller, Relocating relocating, Something
+  else a plain lead.
 
 ## Eric's decisions
 
@@ -87,6 +102,10 @@ the live site and its notice arrived in her Google Inbox, not Spam.
 - With the add-on off, a submission still becomes a lead from its notice
   email, within about 6 minutes, once only.
 - An email from someone with a waiting List Builder card raises no alert.
+- A website form from someone already in Contacts raises "Website form
+  from [name]", opens their existing page, and makes no second contact.
+- A website form from someone with a waiting List Builder card raises an
+  alert showing the answers; the card is untouched.
 - After "Not a lead", the next email from that sender raises no alert,
   and the person is still there under the closed stage "Not a lead".
 

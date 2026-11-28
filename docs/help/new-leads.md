@@ -49,10 +49,32 @@ raise an alert.
 ## Who is never a new lead
 
 - Someone already in your contacts. Their new email simply joins their
-  story. A form they fill in shows on their page under **From your
-  website**.
+  story.
 - Someone with a card still waiting in **Build my list**. Their card
   stays where it is.
+
+## When someone you already know fills in a website form
+
+You are always told, because a past client asking what their home is
+worth is worth knowing about.
+
+- **Someone already in your contacts.** The alert says **Website form
+  from** and their name. Tap **Open** to go to their page, where the
+  answers are under **From your website**. Nobody is added twice, and
+  their stage stays exactly where you had it.
+- **Someone with a card still waiting in Build my list.** The alert
+  shows the form's answers straight away. Their card stays where it is,
+  for you to answer when you are ready. Tap **Done** to put the alert
+  away.
+
+These alerts have no **Not a lead** button, because you already know the
+person.
+
+## What kind of lead
+
+Each of your forms says what the person wants. On your Contact form, the
+answer to **I'm interested in** decides: Buying, Selling, Relocating, or
+a plain new inquiry for anything else.
 
 ## On the person's page
 

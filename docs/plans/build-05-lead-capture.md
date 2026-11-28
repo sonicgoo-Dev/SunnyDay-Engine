@@ -350,19 +350,103 @@ Left as it is, on purpose:
   get the real site's forms turned away for as long as the flood lasts.
   The add-on keeps and re-sends them, and the notice email still works.
 
-## For Eric to decide
+## Decided by Eric after the first showing (Nov 28, 2026)
 
-1. **A website form from someone already known.** Today it joins their
-   page quietly, as the brief says for email. Should a form always raise
-   an alert ("filled in your website form"), since a past client asking
-   for a home value is worth knowing about?
+1. **A website form from someone already known always raises an alert.**
+   Someone already in Contacts: "Website form from [name]", which opens
+   their existing page; no second contact, no change of stage, the
+   answers join their story. Someone with a waiting List Builder card:
+   the alert shows the form's answers straight away and the card stays.
+   Neither alert offers "Not a lead". An email from someone known still
+   raises nothing. Table change 0008 (`lead_alert.what`, `submission_id`,
+   `person_name`; `contact_id` may be empty for a card).
+2. **The add-on sends only chosen forms.** A list on its settings page;
+   nothing is sent until the list is saved. For her site: forms 3 to 6.
+3. **The Contact form's "I'm interested in" answer sets the kind.** The
+   AI is not asked when the form says it.
+
+## The real notices (given by Eric, Nov 28, 2026)
+
+Kept as fixtures in `shared/test/fixtures/fluent-notices.ts`: the four
+forms' names, questions, field names, choices, subjects and opening
+sentences, and the table Fluent Forms 6.2.17 builds for "all data".
+No visitor's answers are in the repo.
+
+What differed from what was built on made-up notices:
+
+- **The subject.** Real: `Buyer inquiry from Pat Buyer (on "Page
+  title")`. The form's name is read from before "from"; the page's
+  title after it is not allowed to mislead.
+- **The Contact form's notice is called "Website message"**, not
+  "Contact". The two doors would have made two leads from one
+  submission. They are now matched by the kind of form.
+- **An opening sentence comes before the answers and "Sent from:" after
+  them.** Neither is taken for an answer; the page's address is kept as
+  where the form was filled in.
+- **A message of several lines** threw the question-then-answer reading
+  off. The reader now steadies itself on the questions it knows.
+- **The Home value form asks the address before the name.** Handled.
+- **The questions' wording**: "Rough timeline or start date", "Anything
+  I should know about the home?", "What are you looking for?", "Where
+  are you looking?" are now understood. "Price range" is free text, so
+  it is kept with the form's answers and not put into the price boxes.
+- **The field names** (`full_name`, `moving_from` and so on) were as the
+  fixed add-on expects: it reads each question's label from the form.
+
+## Second fresh review (Nov 28, 2026): the alerts, the real notices, the forms list
+
+Found sound: no second contact and no change of stage for someone
+known; one alert when both doors bring one submission; table change
+0008 is safe after 0007; the add-on's new list is behind the same
+administrator checks and puts nothing into any page.
+
+Fixed, each with a test:
+
+1. The add-on's list of forms could have come back empty on the real
+   Fluent Forms (it may hand back a collection, not a plain list), and
+   then nothing would ever have been sent. Both are now read.
+2. Lines in a visitor's message such as "Email: other@address" could
+   replace the form's real answers and make a second contact. The
+   table's own layout now always wins.
+3. A contact she added by hand who later filled in a form was shown as
+   having "come in" from the website. Now only a real new lead is.
+4. Two different general forms from one person within twenty minutes
+   could be taken for one. Only forms plainly named as the contact form
+   are matched that way.
+5. A sentence typed into a "How can we help?" box was read as a choice
+   of kind. Only a short answer is.
+6. A question word alone on a line inside a message ("Email") split the
+   message. A question now counts once.
+7. Her own note with a notice-like subject could be read as a form. From
+   her own address, the subject must have a notice's whole shape.
+
+Left, and known:
+
+- A message line that starts "From:" cuts a notice's text short there
+  (the mail tidier's rule for quoted mail). The add-on's copy is whole.
+- If her site's email template adds a footer, it would join the last
+  answer of a notice. To check on the first real notice.
+- A submission already waiting in the add-on when its form is unticked
+  is still sent.
+
+Also fixed: one worker test failed now and then. Its made-up mail was
+dated at the very instant of switch-on, so it passed or failed by luck.
+The mail is now dated a moment before it is read, as real mail is; the
+rule itself (only mail from switch-on) was right and is unchanged.
+
+Looked at on a screen here (made-up people, phone width, light and
+dark): the three kinds of alert, a long unbroken word, and a closed
+client who stays closed.
 
 ## To verify by Eric, not provable here
 
 - The real add-on on the real site, and the four real forms. The add-on
   has never run on a real WordPress.
-- One real notice email's exact wording. The reader was built on made-up
-  notices in the two usual layouts; her real one may differ.
-- The names Fluent Forms gives her forms' questions, which decide how
-  well "where from", "when" and "address" are picked out.
+- The address her notices are really sent from ("the site's default
+  sender"). The reader accepts her site's own domain and her own
+  addresses. If the sender is anything else, notices will not be
+  recognised; the add-on is unaffected.
+- A real notice as it lands in the mailbox. The reader is built to the
+  wording Eric gave and to Fluent Forms' own code for the table; no
+  real notice has been read.
 - The real Claude call on real mail (a paid call, his to approve).

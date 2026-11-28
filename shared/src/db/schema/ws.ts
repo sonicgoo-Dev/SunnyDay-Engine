@@ -469,16 +469,28 @@ export type LeadKind = (typeof LEAD_KINDS)[number]
 export const LEAD_DOORS = ['email', 'form', 'notice'] as const
 export type LeadDoor = (typeof LEAD_DOORS)[number]
 export const ALERT_STATES = ['waiting', 'opened', 'not_a_lead'] as const
+/**
+ * What an alert is about. new: a new lead was captured. form_known: someone
+ * already in Contacts filled in a website form. form_card: someone with a
+ * waiting List Builder card did (their card stays; the alert shows the
+ * answers). Only "new" can be answered "Not a lead" (Eric, Nov 28, 2026).
+ */
+export const ALERT_WHATS = ['new', 'form_known', 'form_card'] as const
+export type AlertWhat = (typeof ALERT_WHATS)[number]
 
-/** A "New lead" alert: one per lead captured, until she opens it or says "Not a lead". */
+/** An alert at the top of Contacts: a new lead, or a website form from someone already known. It waits until she opens it or answers it. */
 export const leadAlert = wsSchema.table(
   'lead_alert',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     workspaceId: workspaceId(),
-    contactId: uuid('contact_id')
-      .notNull()
-      .references(() => contact.id, { onDelete: 'cascade' }),
+    // Null only for someone with a waiting List Builder card: they are not a contact yet.
+    contactId: uuid('contact_id').references(() => contact.id, { onDelete: 'cascade' }),
+    what: text('what', { enum: ALERT_WHATS }).notNull().default('new'),
+    // The website form this alert is about, when it is about one.
+    submissionId: uuid('submission_id').references(() => formSubmission.id, { onDelete: 'set null' }),
+    // Who filled the form in, for someone who is not a contact yet.
+    personName: text('person_name'),
     kind: text('kind', { enum: LEAD_KINDS }).notNull(),
     // One line on what they want.
     line: text('line').notNull().default(''),

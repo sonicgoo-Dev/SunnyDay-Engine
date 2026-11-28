@@ -213,7 +213,7 @@ export async function getContact(db: Db, workspaceId: string, contactId: string,
 
     const events = await tx.select().from(storyEvent).where(eq(storyEvent.contactId, c.id)).orderBy(desc(storyEvent.at)).limit(200)
     const emails = ways.filter((w) => w.kind === 'email').map((w) => w.value)
-    const [captured] = await tx.select({ source: leadAlert.source }).from(leadAlert).where(eq(leadAlert.contactId, c.id)).orderBy(asc(leadAlert.createdAt)).limit(1)
+    const [captured] = await tx.select({ source: leadAlert.source }).from(leadAlert).where(and(eq(leadAlert.contactId, c.id), eq(leadAlert.what, 'new'))).orderBy(asc(leadAlert.createdAt)).limit(1)
     // Their own submissions, and any that arrived while they were still a waiting List Builder card.
     const filled = await tx
       .select({ id: formSubmission.id, formName: formSubmission.formName, pageUrl: formSubmission.pageUrl, door: formSubmission.door, submittedAt: formSubmission.submittedAt, answers: formSubmission.answers })

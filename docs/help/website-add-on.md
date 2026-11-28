@@ -34,6 +34,16 @@ working exactly as before.
 3. On your website, open **Settings**, then **SunnyDay Leads**. Paste the
    key and save.
 4. The page should say **Connected**.
+5. Under **Which forms to send**, tick the forms that bring you leads and
+   tap **Save these forms**. Leave out anything else, such as a
+   newsletter sign-up. Nothing is sent until you save this list.
+
+## Choosing which forms are sent
+
+Only the forms you tick are sent to SunnyDay. The first time, the page
+ticks its best guess for you: check it, then save. You can change the
+list at any time. A form you add to your site later is not sent until
+you tick it.
 
 The key is shown only that one time. If you lose it, tap **Make a new
 key** in SunnyDay and paste the new one into the add-on. The old key

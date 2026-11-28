@@ -10,7 +10,7 @@
 //
 // Only mail that arrived after lead capture was switched on for the
 // workspace is ever looked at (Eric, Nov 28, 2026).
-import { and, asc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm'
 import { NOT_SURE, type SpotInput, type SpotOutput, type Spotter } from '../ai/claude.js'
 import { AiPausedError, aiBudget, withAiBudget } from '../ai/spend.js'
 import { FOUND_BY_KEYS, type FoundBy } from '../contacts/rules.js'
@@ -169,8 +169,9 @@ export async function spotBatch(deps: LeadDeps, workspaceId: string): Promise<Sp
       .limit(PER_TURN)
     const boxes = await tx.select().from(mailbox).where(eq(mailbox.status, 'connected'))
     const [site] = await tx.select({ siteUrl: siteConnection.siteUrl }).from(siteConnection)
-    const forms = site ? await tx.selectDistinct({ formName: formSubmission.formName }).from(formSubmission).where(eq(formSubmission.door, 'addon')) : []
-    return { lines, boxes, site: site ?? null, formNames: forms.map((f) => f.formName) }
+    // What this site's forms are called and ask, learned from what the add-on has already sent: it steadies the reading of a notice.
+    const forms = site ? await tx.select({ formName: formSubmission.formName, answers: formSubmission.answers }).from(formSubmission).where(eq(formSubmission.door, 'addon')).orderBy(desc(formSubmission.receivedAt)).limit(40) : []
+    return { lines, boxes, site: site ?? null, formNames: [...new Set(forms.map((f) => f.formName))], knownQuestions: [...new Set(forms.flatMap((f) => f.answers.map((a) => a.label)))] }
   })
   if (start.lines.length === 0) return 'done'
   const own = start.boxes.map((b) => b.address.toLowerCase())
@@ -206,9 +207,9 @@ export async function spotBatch(deps: LeadDeps, workspaceId: string): Promise<Sp
       else left++
       continue
     }
-    const notice = readNotice({ subject: l.subject, text }, { ownAddresses: own, formNames: start.formNames })
+    const notice = readNotice({ subject: l.subject, text }, { ownAddresses: own, formNames: start.formNames, knownQuestions: start.knownQuestions })
     if (notice) {
-      const row = submissionRow(workspaceId, 'notice', `${l.mailboxId}:${l.providerId}`, { formName: notice.formName, pageUrl: null, submittedAt: l.sentAt, answers: notice.answers })
+      const row = submissionRow(workspaceId, 'notice', `${l.mailboxId}:${l.providerId}`, { formName: notice.formName, pageUrl: notice.pageUrl, submittedAt: l.sentAt, answers: notice.answers })
       const made = await inWorkspace(db, workspaceId, async (tx) => {
         const got = await tx.insert(formSubmission).values(row).onConflictDoNothing().returning({ id: formSubmission.id })
         await tx.delete(leadCheck).where(eq(leadCheck.id, l.checkId))

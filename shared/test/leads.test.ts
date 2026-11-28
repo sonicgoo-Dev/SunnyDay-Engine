@@ -14,8 +14,10 @@ import { inWorkspace } from '../src/db/workspace.js'
 import { leadAlerts, notALead, openAlert, LeadRefused } from '../src/leads/answers.js'
 import { takeInSubmission } from '../src/leads/capture.js'
 import { whoIsKnown } from '../src/leads/known.js'
-import { couldBeNotice, outsideAddress, readNotice, readNoticeAnswers } from '../src/leads/notice.js'
-import { formKind, formLine, leadSource, personIn, sidesFor, wantsFrom } from '../src/leads/rules.js'
+import { couldBeNotice, noticeFormName, outsideAddress, readNotice, readNoticeAnswers, readNoticeText } from '../src/leads/notice.js'
+import { htmlToText, tidyMailText } from '../src/mail/text.js'
+import { NOTICE_FROM_NAME, REAL_CHOICES, REAL_FORMS, realAddonAnswers, realNoticeHtml, realSubject, type RealForm } from './fixtures/fluent-notices.js'
+import { formKind, formLine, kindFromInterest, leadSource, personIn, sidesFor, wantsFrom } from '../src/leads/rules.js'
 import { LEAD_FORM, MAX_PER_HOUR, acceptSubmission, ensureFormJobs, makeSiteKey, removeSite, signatureFor, siteStatus } from '../src/leads/site.js'
 import { LEAD_LOOK, holdToTheMessage, queueLooks, resumePausedLooks, spotBatch, switchedOnAt, type LeadDeps } from '../src/leads/spot.js'
 import type { Fetch } from '../src/mail/google-token.js'
@@ -317,26 +319,77 @@ describe('a website form becomes a lead', () => {
     expect((await alertsFor()).find((x) => x.name === 'Test Odd')).toMatchObject({ unsure: true })
   })
 
-  it('someone already in Contacts who fills in a form is never a new lead: the answers join their page', async () => {
+  it('someone already in Contacts who fills in a form: no second contact, no change of stage, and an alert that opens their existing page', async () => {
     const { ids } = await addContact(db, a, { business: false, fullName: 'Known Client', phone: null, email: 'known@example.com', buyer: true, seller: false, buyerStage: 'Touring', sellerStage: null, foundBy: 'referral', foundByOther: null, referredById: null, referredByName: null, partner: null }, 'user-amy')
     const before = (await alertsFor()).length
     expect(await submit(siteKey, { entryId: 108, formName: 'Home value request', answers: person('Client', 'KNOWN@example.com', [{ label: 'Property address', value: '3 Elm Street' }]) })).toBe('joined')
-    expect(await alertsFor()).toHaveLength(before)
+    const alerts = await alertsFor()
+    expect(alerts).toHaveLength(before + 1)
+    // Named as she knows them, not as they typed it. The answers are on their page, so the alert does not repeat them.
+    const alert = alerts.find((x) => x.what === 'form_known')!
+    expect(alert).toMatchObject({ contactId: ids[0], name: 'Known Client', kindName: 'Home value request', line: 'Home value for 3 Elm Street', source: 'Website form: Home value request', answers: [], unsure: false })
     const page = (await getContact(db, a, ids[0]!))!
-    expect(page.buyerStage).toBe('Touring')
+    // A buyer who is touring stays exactly that: no new side, no step back to New.
+    expect(page).toMatchObject({ buyerStage: 'Touring', sellerStage: null })
+    expect(page.found.foundBy).toBe('referral')
+    // Rule 6: she added them by hand, so they did not "come in" from the website.
+    expect(page.leadSource).toBeNull()
     expect(page.forms.map((f) => f.formName)).toEqual(['Home value request'])
     expect(page.story.find((s) => s.kind === 'form')!.body).toMatchObject({ text: 'Home value request' })
     expect(await listContacts(db, a, { q: 'known@example.com' })).toHaveLength(1)
+    // "Not a lead" is not offered for someone she knows, and is refused if asked for; nothing about them changes.
+    await expect(notALead(db, a, alert.id, 'user-amy')).rejects.toBeInstanceOf(LeadRefused)
+    expect((await getContact(db, a, ids[0]!))!.buyerStage).toBe('Touring')
+    expect(await inWorkspace(db, a, (tx) => tx.select().from(leadLesson).where(eq(leadLesson.address, 'known@example.com')))).toEqual([])
+    // Open goes to their existing page, and the alert is done.
+    expect(await openAlert(db, a, alert.id)).toEqual({ contactId: ids[0] })
+    expect((await alertsFor()).some((x) => x.id === alert.id)).toBe(false)
+    // A second form later is a second alert, still one person.
+    clock = NOW + 60 * MIN
+    expect(await submit(siteKey, { entryId: 1081, formName: 'Home value request', submittedAt: Math.floor(clock / 1000), answers: person('Client', 'known@example.com') })).toBe('joined')
+    clock = NOW
+    expect((await alertsFor()).filter((x) => x.what === 'form_known')).toHaveLength(1)
+    expect(await listContacts(db, a, { q: 'known@example.com' })).toHaveLength(1)
+    await openAlert(db, a, (await alertsFor()).find((x) => x.what === 'form_known')!.id)
   })
 
-  it('someone with a waiting List Builder card raises no alert; their card stays where it is', async () => {
+  it('someone closed, or marked "Not a lead", who fills in a form is told to her too, and is not moved', async () => {
+    const { ids } = await addContact(db, a, { business: false, fullName: 'Past Client', phone: null, email: 'past@example.com', buyer: true, seller: false, buyerStage: 'Closed', sellerStage: null, foundBy: 'referral', foundByOther: null, referredById: null, referredByName: null, partner: null }, 'user-amy')
+    expect(await submit(siteKey, { entryId: 1082, formName: 'Buyer inquiry', answers: person('Client', 'past@example.com') })).toBe('joined')
+    const alert = (await alertsFor()).find((x) => x.what === 'form_known')!
+    expect(alert).toMatchObject({ name: 'Past Client', contactId: ids[0] })
+    expect((await getContact(db, a, ids[0]!))!.buyerStage).toBe('Closed')
+    await openAlert(db, a, alert.id)
+  })
+
+  it('someone with a waiting List Builder card: their card stays where it is, and an alert shows the answers straight away', async () => {
     const [card] = await inWorkspace(db, a, (tx) => tx.insert(listPerson).values({ workspaceId: a, name: 'Carla Card', emails: ['carla@example.com'], inMail: true, state: 'proposed' }).returning({ id: listPerson.id }))
     const before = (await alertsFor()).length
-    expect(await submit(siteKey, { entryId: 109, formName: 'Buyer inquiry', answers: person('Card', 'carla@example.com') })).toBe('card')
-    expect(await alertsFor()).toHaveLength(before)
+    expect(await submit(siteKey, { entryId: 109, formName: 'Buyer inquiry', answers: person('Card', 'carla@example.com', [{ label: 'What are you looking for?', value: 'A small house.\nWith a garden.' }, { label: 'Phone', value: '' }]) })).toBe('card')
+    const alerts = await alertsFor()
+    expect(alerts).toHaveLength(before + 1)
+    const alert = alerts.find((x) => x.what === 'form_card')!
+    expect(alert).toMatchObject({ contactId: null, name: 'Test Card', kindName: 'Buyer', source: 'Website form: Buyer inquiry' })
+    // The answers themselves, with nothing empty.
+    expect(alert.answers).toEqual([{ label: 'First Name', value: 'Test' }, { label: 'Last Name', value: 'Card' }, { label: 'Email', value: 'carla@example.com' }, { label: 'What are you looking for?', value: 'A small house.\nWith a garden.' }])
     expect(await contactByEmail('carla@example.com')).toBeNull()
     const [still] = await inWorkspace(db, a, (tx) => tx.select().from(listPerson).where(eq(listPerson.id, card!.id)))
     expect(still).toMatchObject({ state: 'proposed', contactId: null })
+    // They cannot be "Not a lead" from here, and Done puts the alert away without making anybody.
+    await expect(notALead(db, a, alert.id, 'user-amy')).rejects.toBeInstanceOf(LeadRefused)
+    expect(await openAlert(db, a, alert.id)).toEqual({ contactId: null })
+    expect((await alertsFor()).some((x) => x.id === alert.id)).toBe(false)
+    expect(await contactByEmail('carla@example.com')).toBeNull()
+    expect((await inWorkspace(db, a, (tx) => tx.select().from(listPerson).where(eq(listPerson.id, card!.id))))[0]).toMatchObject({ state: 'proposed', contactId: null })
+  })
+
+  it('an email, as before, from someone already known raises nothing: only a website form does', async () => {
+    asked.length = 0
+    const before = (await alertsFor()).length
+    await arrive({ id: 'm-known-again', min: 60, from: 'known@example.com', name: 'Known Client', subject: 'Quick question', text: 'Are we still on for Friday?' })
+    await lookAtAll()
+    expect(asked).toEqual([])
+    expect(await alertsFor()).toHaveLength(before)
   })
 
   it('a form with no email address still makes a lead, by phone', async () => {
@@ -703,6 +756,160 @@ describe('when something goes wrong part-way', () => {
     expect(outcomes.sort()).toEqual(['duplicate', 'lead'])
     expect(await listContacts(db, a, { q: 'test.race@example.com' })).toHaveLength(1)
     expect((await alertsFor()).filter((x) => x.name === 'Test Race')).toHaveLength(1)
+    clock = NOW
+  })
+})
+
+// ---- The first tester's real forms and notices ------------------------------------
+
+/** The words of a notice as SunnyDay reads them: the same steps a mailbox read takes with an HTML message. */
+const asRead = (form: RealForm, answers: Record<string, string>, page = 'https://amysite.example/contact/') => tidyMailText(htmlToText(realNoticeHtml(form, answers, page)), 6000)
+const SITE_SENDER = 'wordpress@amysite.example'
+const FILLED: Record<keyof typeof REAL_FORMS, Record<string, string>> = {
+  contact: { full_name: 'Test Realcontact', email: 'test.realcontact@example.com', phone: '360-555-0181', interest: 'Selling', message: 'We may sell next year.\nPlease call in the evening.' },
+  homeValue: { property_address: '14 Fir Road, Sequim', full_name: 'Test Realvalue', email: 'test.realvalue@example.com', phone: '360-555-0182', timeline: 'In 3 to 6 months', message: 'New roof in 2024.' },
+  relocation: { full_name: 'Test Realmover', email: 'test.realmover@example.com', phone: '360-555-0183', moving_from: 'Denver, Colorado', timeline: 'June 2027', message: 'Two of us and a dog.' },
+  buyer: { full_name: 'Test Realbuyer', email: 'test.realbuyer@example.com', phone: '360-555-0184', price_range: '$400,000 to $550,000', area: 'Sequim', message: 'Three bedrooms.\nA view if we can.\nNo stairs.' },
+}
+
+describe("her four real forms, in Fluent Forms' own wording", () => {
+  it("each real notice reads back to exactly what the add-on sends for the same form, with the page it came from", () => {
+    for (const [which, form] of Object.entries(REAL_FORMS) as Array<[keyof typeof REAL_FORMS, RealForm]>) {
+      const read = readNoticeText(asRead(form, FILLED[which], 'https://amysite.example/some-page/'))
+      expect(read.answers, form.title).toEqual(realAddonAnswers(form, FILLED[which]))
+      expect(read.pageUrl, form.title).toBe('https://amysite.example/some-page/')
+      // The opening sentence and "Sent from" are never taken for answers.
+      expect(JSON.stringify(read.answers)).not.toMatch(/Reply to this email|Sent from/)
+    }
+  })
+
+  it('phone is optional on every form, and a question left empty is simply not there', () => {
+    for (const [which, form] of Object.entries(REAL_FORMS) as Array<[keyof typeof REAL_FORMS, RealForm]>) {
+      const { phone: _phone, message: _message, ...some } = FILLED[which]
+      const read = readNotice({ subject: realSubject(form, some.full_name!, 'A page'), text: asRead(form, some) }, { ownAddresses: [AMY], formNames: [] })
+      expect(read?.answers, form.title).toEqual(realAddonAnswers(form, some))
+      expect(read?.formName).toBe(form.subject)
+    }
+  })
+
+  it('a real subject is a notice, names its form, and is not misled by the title of the page', () => {
+    const site = { siteUrl: 'https://amysite.example', ownAddresses: [AMY], formNames: [] as string[] }
+    for (const form of Object.values(REAL_FORMS)) expect(couldBeNotice({ fromEmail: SITE_SENDER, subject: realSubject(form, 'Pat Buyer', 'Home') }, site), form.title).toBe(true)
+    expect(noticeFormName('Buyer inquiry from Pat Buyer (on "Relocating to Sequim")', ['Relocation inquiry', 'Contact'])).toBe('Buyer inquiry')
+    expect(noticeFormName('Website message from Pat from Ohio (on "Contact")', ['Contact'])).toBe('Website message')
+    // Her own reply to the visitor (the notice's Reply-To) is never read as a notice.
+    expect(couldBeNotice({ fromEmail: AMY, subject: 'Re: Buyer inquiry from Pat Buyer (on "Home")' }, site)).toBe(false)
+  })
+
+  it('the lead is always the visitor, never the website that sent the notice; each form is its own kind', async () => {
+    asked.length = 0
+    let min = 400
+    for (const [which, form] of Object.entries(REAL_FORMS) as Array<[keyof typeof REAL_FORMS, RealForm]>) {
+      await arrive({ id: `real-${which}`, min: min++, from: SITE_SENDER, name: NOTICE_FROM_NAME, subject: realSubject(form, FILLED[which].full_name!, 'Sequim homes'), text: asRead(form, FILLED[which], 'https://amysite.example/sequim-homes/') })
+    }
+    expect(await lookAtAll()).toBe('done')
+    // Every kind is said by the form itself: the AI is not asked and nothing is spent.
+    expect(asked).toEqual([])
+    expect(await contactByEmail(SITE_SENDER)).toBeNull()
+    expect(await listContacts(db, a, { q: NOTICE_FROM_NAME })).toEqual([])
+
+    const pageOf = async (which: keyof typeof FILLED) => (await getContact(db, a, (await contactByEmail(FILLED[which].email!))!.id))!
+    const alertOf = async (which: keyof typeof FILLED) => (await alertsFor()).find((x) => x.name === FILLED[which].full_name)!
+
+    // Contact, "I'm interested in: Selling": a seller.
+    expect(await pageOf('contact')).toMatchObject({ fullName: 'Test Realcontact', sellerStage: 'New', buyerStage: null, leadSource: 'Website form: Website message, on /sequim-homes/ (read from its notice email)' })
+    expect(await alertOf('contact')).toMatchObject({ what: 'new', kindName: 'Seller', unsure: false, line: 'We may sell next year. Please call in the evening.' })
+    // Home value request: a seller, with the property and when.
+    expect((await pageOf('homeValue')).sellerWants).toEqual({ property: '14 Fir Road, Sequim', when: 'In 3 to 6 months' })
+    expect(await alertOf('homeValue')).toMatchObject({ kindName: 'Home value request', line: 'Home value for 14 Fir Road, Sequim, In 3 to 6 months' })
+    // Relocation inquiry: where from, and when.
+    expect((await pageOf('relocation')).buyerWants).toEqual({ relocatingFrom: 'Denver, Colorado', timeframe: 'June 2027' })
+    expect(await alertOf('relocation')).toMatchObject({ kindName: 'Relocating', line: 'Moving from Denver, Colorado, June 2027' })
+    // Buyer inquiry: where they are looking; the line is their own words.
+    expect(await pageOf('buyer')).toMatchObject({ buyerStage: 'New', buyerWants: { towns: 'Sequim' } })
+    expect(await alertOf('buyer')).toMatchObject({ kindName: 'Buyer', line: 'Three bedrooms. A view if we can. No stairs.' })
+    // Every answer is on the page, the message with its lines kept.
+    expect((await pageOf('buyer')).forms[0]!.answers).toEqual(realAddonAnswers(REAL_FORMS.buyer, FILLED.buyer))
+    for (const which of Object.keys(FILLED) as Array<keyof typeof FILLED>) expect((await pageOf(which)).found.foundBy, which).toBe('website')
+  })
+
+  it("the Contact form's \"I'm interested in\" answer sets the kind: each of its four choices", async () => {
+    asked.length = 0
+    const kinds = ['Buyer', 'Seller', 'Relocating', 'New inquiry']
+    for (const [i, interest] of REAL_CHOICES.interest.entries()) {
+      const email = `test.interest${i}@example.com`
+      expect(await submit(siteKey, { entryId: 500 + i, formName: REAL_FORMS.contact.title, answers: realAddonAnswers(REAL_FORMS.contact, { full_name: `Test Interest${i}`, email, interest, message: 'Hello.' }) })).toBe('lead')
+      expect((await alertsFor()).find((x) => x.name === `Test Interest${i}`), interest).toMatchObject({ kindName: kinds[i], unsure: false })
+      const c = (await contactByEmail(email))!
+      expect([c.buyerStage, c.sellerStage], interest).toEqual(interest === 'Selling' ? [null, 'New'] : ['New', null])
+    }
+    // The form said it, so the AI was not asked.
+    expect(asked).toEqual([])
+  })
+
+  it("lines in a visitor's message that look like answers never replace the form's own, and never split the message", () => {
+    const known = Object.values(REAL_FORMS).flatMap((f) => f.questions.map(([, label]) => label))
+    for (const questions of [[], known]) {
+      // Phone left empty; the message offers another address and number, and repeats question words.
+      const filled = { full_name: 'Pat Buyer', email: 'pat@home.example', interest: 'Buying', message: 'Best way to reach me:\nEmail: pat@work.example\nCell: 360-555-0100\nEmail\nvictim@example.com\nName\nSomebody Else' }
+      const read = readNotice({ subject: realSubject(REAL_FORMS.contact, 'Pat Buyer', 'Contact'), text: asRead(REAL_FORMS.contact, filled) }, { ownAddresses: [AMY], formNames: [], knownQuestions: questions })!
+      expect(read.answers).toEqual(realAddonAnswers(REAL_FORMS.contact, filled))
+    }
+    // With the forms' questions known (the add-on has sent before), every real notice still reads back exactly.
+    for (const [which, form] of Object.entries(REAL_FORMS) as Array<[keyof typeof REAL_FORMS, RealForm]>) expect(readNoticeText(asRead(form, FILLED[which]), known).answers, form.title).toEqual(realAddonAnswers(form, FILLED[which]))
+  })
+
+  it('her own note is not a notice, even with a notice-like subject; a notice sent through her own account still is', () => {
+    const site = { siteUrl: 'https://othersite.example', ownAddresses: [AMY], formNames: [] as string[] }
+    expect(couldBeNotice({ fromEmail: AMY, subject: 'Notes (on "Elm St")' }, site)).toBe(false)
+    expect(couldBeNotice({ fromEmail: AMY, subject: 'Website message ideas' }, site)).toBe(false)
+    expect(couldBeNotice({ fromEmail: AMY, subject: realSubject(REAL_FORMS.contact, 'Pat Buyer', 'Contact') }, site)).toBe(true)
+    // Words before "from" name the form only in her notices' own shape.
+    expect(noticeFormName('New inquiry from your home valuation page', [])).toBe('New inquiry from your home valuation page')
+  })
+
+  it('a sentence typed into a "How can we help?" box is a message, not a choice of kind', () => {
+    expect(kindFromInterest([{ label: 'How can we help?', value: 'We are not buying yet, but what is my home worth? Maybe selling in 2028.' }])).toBeNull()
+    expect(kindFromInterest([{ label: "I'm interested in", value: 'Something else' }])).toBe('plain')
+    expect(kindFromInterest([{ label: 'Message', value: 'Buying' }])).toBeNull()
+  })
+
+  it('two different general forms from one person, one by each door, are two submissions; someone known, by both doors, is told once', async () => {
+    clock = T0 + 600 * MIN
+    const sentAt = Math.floor((T0 + 599 * MIN) / 1000)
+    expect(await submit(siteKey, { entryId: 530, formName: 'Contact', submittedAt: sentAt, answers: person('Twoforms', 'test.twoforms@example.com') })).toBe('lead')
+    await arrive({ id: 'n-otherform', min: 600, from: SITE_SENDER, subject: 'Open house sign-in form', text: noticeText('Twoforms', 'test.twoforms@example.com') })
+    expect(await lookAtAll()).toBe('done')
+    expect((await getContact(db, a, (await contactByEmail('test.twoforms@example.com'))!.id))!.forms).toHaveLength(2)
+    // Someone already in Contacts: the add-on's copy and the notice's copy of one submission raise one alert.
+    const before = (await alertsFor()).filter((x) => x.what === 'form_known' && x.name === 'Known Client').length
+    expect(await submit(siteKey, { entryId: 531, formName: REAL_FORMS.buyer.title, submittedAt: sentAt, answers: realAddonAnswers(REAL_FORMS.buyer, { full_name: 'Known Client', email: 'known@example.com', message: 'Hello again.' }) })).toBe('joined')
+    await arrive({ id: 'n-known-both', min: 601, from: SITE_SENDER, subject: realSubject(REAL_FORMS.buyer, 'Known Client', 'Homes'), text: asRead(REAL_FORMS.buyer, { full_name: 'Known Client', email: 'known@example.com', message: 'Hello again.' }) })
+    expect(await lookAtAll()).toBe('done')
+    expect((await alertsFor()).filter((x) => x.what === 'form_known' && x.name === 'Known Client')).toHaveLength(before + 1)
+    clock = NOW
+  })
+
+  it('a buyer who is "Not sure yet" where is not given a town of that name', async () => {
+    await submit(siteKey, { entryId: 510, formName: REAL_FORMS.buyer.title, answers: realAddonAnswers(REAL_FORMS.buyer, { full_name: 'Test Unsurewhere', email: 'test.unsurewhere@example.com', area: 'Not sure yet' }) })
+    expect((await getContact(db, a, (await contactByEmail('test.unsurewhere@example.com'))!.id))!.buyerWants).toEqual({})
+  })
+
+  it('the add-on and the real notice for one submission make one lead, though the two name the form differently ("Contact", "Website message")', async () => {
+    clock = T0 + 500 * MIN
+    const filled = { full_name: 'Test Twodoors', email: 'test.twodoors@example.com', interest: 'Buying', message: 'Hello.' }
+    expect(await submit(siteKey, { entryId: 520, formName: REAL_FORMS.contact.title, submittedAt: Math.floor((T0 + 499 * MIN) / 1000), answers: realAddonAnswers(REAL_FORMS.contact, filled) })).toBe('lead')
+    await arrive({ id: 'real-twodoors', min: 500, from: SITE_SENDER, name: NOTICE_FROM_NAME, subject: realSubject(REAL_FORMS.contact, filled.full_name, 'Contact'), text: asRead(REAL_FORMS.contact, filled) })
+    expect(await lookAtAll()).toBe('done')
+    // One person, one alert: not a second lead, and not a "website form from someone you know" either.
+    expect(await listContacts(db, a, { q: 'test.twodoors@example.com' })).toHaveLength(1)
+    expect((await alertsFor()).filter((x) => x.name === 'Test Twodoors')).toHaveLength(1)
+    expect((await getContact(db, a, (await contactByEmail('test.twodoors@example.com'))!.id))!.forms).toHaveLength(1)
+    // A different form from the same person a few minutes on is a real second form: told to her, on the same page.
+    await arrive({ id: 'real-twodoors-2', min: 505, from: SITE_SENDER, name: NOTICE_FROM_NAME, subject: realSubject(REAL_FORMS.homeValue, filled.full_name, 'Home value'), text: asRead(REAL_FORMS.homeValue, { ...filled, property_address: '2 Bay St' }) })
+    expect(await lookAtAll()).toBe('done')
+    expect((await alertsFor()).filter((x) => x.what === 'form_known' && x.name === 'Test Twodoors')).toHaveLength(1)
+    expect(await listContacts(db, a, { q: 'test.twodoors@example.com' })).toHaveLength(1)
     clock = NOW
   })
 })

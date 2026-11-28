@@ -216,7 +216,16 @@ State the server keeps (database pool, ready flag) hangs off one
 - **Three doors, one lead.** Email (both mailboxes), the add-on, and a
   form's notice email all ask `whoIsKnown` and all make the lead through
   `captureLead`. Known means: in Contacts, or holding a waiting List
-  Builder card (no alert; the card stays), or on the lesson list.
+  Builder card (the card stays), or on the lesson list. An email from
+  someone known raises nothing.
+- **A website form from someone known always raises an alert** (Eric,
+  Nov 28, 2026; `lead_alert.what`). In Contacts: "Website form from
+  [name]", opening their existing page; no second contact, no change of
+  stage, the answers join their story. Waiting card: the alert shows
+  the answers; the card stays. Neither can be answered "Not a lead".
+- **The add-on sends only the forms chosen on its settings page**, and
+  none until a choice is saved. The Contact form's "I'm interested in"
+  answer sets the kind (`kindFromInterest`), with no AI.
 - **Only `capture.ts` makes a contact here**, through `addContactIn`, at
   the stage New, with the source written at that moment (rule 6). A test
   holds this.
@@ -253,8 +262,11 @@ State the server keeps (database pool, ready flag) hangs off one
   text is laid out as a form's questions with an Email or Phone question
   (`readNoticeAnswers`). Her own notes, replies and forwards are never
   read as one. Mail from the site that cannot be read as a form goes to
-  the Lead Spotter, marked "Not sure". Built on made-up notices; the
-  exact wording of a real one is still to be confirmed with Eric.
+  the Lead Spotter, marked "Not sure". Matched to the real wording of
+  the first tester's four forms (Fluent Forms 6.2.17, given by Eric,
+  Nov 28, 2026), kept in `shared/test/fixtures/fluent-notices.ts`. The
+  two doors may name one form differently ("Contact", "Website
+  message"): they are matched by the kind of form.
 - **The add-on never keeps a visitor waiting**: one 3-second try in the
   visitor's request, none for two minutes after a failed one, and the
   waiting list is worked through only by the site's timer and the
