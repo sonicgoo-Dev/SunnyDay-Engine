@@ -160,7 +160,8 @@ State the server keeps (database pool, ready flag) hangs off one
   the Pacific calendar (`HOME_TIME_ZONE`, `rules.ts`).
 - **A waiting person who is already in Contacts is linked, never made
   twice** (`linkKnown`, Eric, Nov 28, 2026): by whole email address, or by
-  phone only when one side has no address. `npm run duplicates` counts
+  phone only when the name matches too and one side has no address; only
+  on the agent's own visit. `npm run duplicates` counts
   existing doubles, numbers only.
 - **Only her tap reads a year** (`startYear`): one year at a time, never
   more than five, never a new year while one is working or cards wait.

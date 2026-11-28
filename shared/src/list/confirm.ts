@@ -95,34 +95,55 @@ async function keepTheirMail(tx: InWorkspace, workspaceId: string, emails: strin
 
 // ---- Someone already in Contacts ----------------------------------------------
 
+/** Two names are the same when the letters are, however they are spaced, cased or punctuated. */
+const sameName = (a: string | null, b: string | null) => {
+  const plain = (n: string | null) => (n ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return plain(a) !== '' && plain(a) === plain(b)
+}
+
 /**
  * A person still waiting (a card, or a name on the tick list) who is
  * already in Contacts, because she added them by hand, is linked to that
  * contact here instead of ever becoming a second one (Eric, Nov 28, 2026).
- * Matched by a whole email address; by a phone number only when one side
- * has no address to tell them apart, so a couple on one home phone stay two
- * people. Nothing is added to the contact: what was found for them and is
- * not on their page is offered under "New details". Someone she said No to
- * is left as she left them. Returns the people linked.
+ *
+ * Matched with care, because a wrong link is silent: by a whole email
+ * address; or by a phone number only when the name is the same too and one
+ * side has no address to tell them apart. So a couple on one home phone,
+ * or someone at an office on its main line, stay their own people. The
+ * numbers looked at are the ones from her own contacts and the ones found
+ * in the mail. Nothing is added to the contact: what was found for them
+ * and is not on their page is offered under "New details". Someone she
+ * said No to, and anyone set aside as machine mail, is left alone.
+ * Returns the people linked.
  */
 export async function linkKnown(tx: InWorkspace, workspaceId: string, onlyId?: string): Promise<string[]> {
-  const open = and(isNull(listPerson.contactId), inArray(listPerson.state, ['new', 'proposed']), ...(onlyId ? [eq(listPerson.id, onlyId)] : []))
-  const rows = await tx.select({ id: listPerson.id, emails: listPerson.emails, phoneDigits: listPerson.phoneDigits }).from(listPerson).where(open)
+  const open = and(isNull(listPerson.contactId), or(eq(listPerson.state, 'proposed'), and(eq(listPerson.state, 'new'), eq(listPerson.bucket, 'person'))), ...(onlyId ? [eq(listPerson.id, onlyId)] : []))
+  // Always in the same order, so two readers at once can never wait on each other.
+  const rows = await tx.select({ id: listPerson.id, name: listPerson.name, emails: listPerson.emails, phoneDigits: listPerson.phoneDigits, details: listPerson.details }).from(listPerson).where(open).orderBy(asc(listPerson.id))
   if (rows.length === 0) return []
-  const ways = await tx.select({ kind: contactWay.kind, value: contactWay.value, contactId: contactWay.contactId }).from(contactWay)
+  const ways = await tx.select({ kind: contactWay.kind, value: contactWay.value, contactId: contactWay.contactId, fullName: contact.fullName }).from(contactWay).innerJoin(contact, eq(contact.id, contactWay.contactId)).orderBy(asc(contactWay.contactId))
+  if (ways.length === 0) return []
   const byEmail = new Map<string, string>()
-  const byPhone = new Map<string, string>()
-  for (const w of ways) (w.kind === 'email' ? byEmail : byPhone).set(w.kind === 'email' ? w.value.toLowerCase() : phoneKey(w.value), w.contactId)
+  const byPhone = new Map<string, Array<{ contactId: string; fullName: string }>>()
+  for (const w of ways) {
+    if (w.kind === 'email') {
+      if (!byEmail.has(w.value.toLowerCase())) byEmail.set(w.value.toLowerCase(), w.contactId)
+    } else if (w.kind === 'phone') {
+      const k = phoneKey(w.value)
+      if (k.length >= 7) byPhone.set(k, [...(byPhone.get(k) ?? []), { contactId: w.contactId, fullName: w.fullName }])
+    }
+  }
   const hasAddress = new Set(byEmail.values())
   const linked: string[] = []
   for (const r of rows) {
-    const byNumber = r.phoneDigits.map((p) => (p.length >= 7 ? byPhone.get(p) : undefined)).find((c) => c !== undefined && (r.emails.length === 0 || !hasAddress.has(c)))
+    const numbers = [...new Set([...r.phoneDigits, ...r.details.filter((d) => d.kind === 'phone').map((d) => phoneKey(d.value))])].filter((p) => p.length >= 7)
+    const byNumber = numbers.flatMap((p) => byPhone.get(p) ?? []).find((c) => sameName(c.fullName, r.name) && (r.emails.length === 0 || !hasAddress.has(c.contactId)))?.contactId
     const contactId = r.emails.map((e) => byEmail.get(e)).find(Boolean) ?? byNumber
     if (!contactId) continue
     // Only if they are still waiting at this moment: an answer of hers given meanwhile stands.
     const [now] = await tx.select().from(listPerson).where(and(eq(listPerson.id, r.id), open)).for('update')
     if (!now) continue
-    await tx.update(listPerson).set({ state: 'yes', bucket: 'person', contactId, updatedAt: new Date() }).where(eq(listPerson.id, r.id))
+    await tx.update(listPerson).set({ state: 'yes', contactId, updatedAt: new Date() }).where(eq(listPerson.id, r.id))
     await keepTheirMail(tx, workspaceId, now.emails)
     linked.push(r.id)
   }
@@ -377,9 +398,11 @@ export type ListStatus = {
 }
 
 /** Everything the card on Contacts needs to say where List Builder stands. */
-export async function listStatus(db: Db, workspaceId: string): Promise<ListStatus> {
+export async function listStatus(db: Db, workspaceId: string, opts: { link?: boolean } = {}): Promise<ListStatus> {
   return inWorkspace(db, workspaceId, async (tx) => {
-    await linkKnown(tx, workspaceId)
+    // Anyone she has since added by hand is linked to their page first, so they are not counted as waiting.
+    // Only when the agent herself is looking: a helper's visit changes nothing.
+    if (opts.link !== false) await linkKnown(tx, workspaceId)
     const runs = await tx.select().from(listRun).orderBy(asc(listRun.year))
     const last = runs.at(-1)
     const boxes = await tx.select({ kind: mailbox.kind, role: mailbox.role, canReadContacts: mailbox.canReadContacts }).from(mailbox).where(eq(mailbox.status, 'connected'))
@@ -439,10 +462,10 @@ export type ListPage =
 const NEWEST_FIRST = [sql`${listPerson.lastAt} desc nulls last`, asc(sql`lower(coalesce(${listPerson.name}, ''))`), asc(listPerson.id)]
 
 /** One page of what waits for her: ten cards, the "add this detail?" cards, the tick list, or "Not contacts". */
-export async function listPage(db: Db, workspaceId: string, view: 'cards' | 'details' | 'ticks' | 'not', q?: string): Promise<ListPage> {
+export async function listPage(db: Db, workspaceId: string, view: 'cards' | 'details' | 'ticks' | 'not', q?: string, opts: { link?: boolean } = {}): Promise<ListPage> {
   return inWorkspace(db, workspaceId, async (tx) => {
     // Anyone she has since added by hand is linked to their page first, so they are never shown as waiting.
-    await linkKnown(tx, workspaceId)
+    if (opts.link !== false) await linkKnown(tx, workspaceId)
     if (view === 'cards') {
       // Only those still waiting: an answered card is never among them, so it is never shown again.
       const rows = await tx.select().from(listPerson).where(isCard).orderBy(...NEWEST_FIRST).limit(PAGE_SIZE)

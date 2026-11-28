@@ -748,6 +748,28 @@ describe('someone already in Contacts', () => {
     expect(await row(lou.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
   })
 
+  it('added by hand with a number only: matched to the card by that number found in their mail, when the name is the same', async () => {
+    const detail = { id: 'd-pia-1', kind: 'phone' as const, value: '360.555.0165', label: 'mobile', source: { from: 'email' as const, at: '2026-11-01' }, status: 'open' as const }
+    const pia = await waitingCard('Pia Phone', 'pia@example.com', { details: [detail] })
+    // Someone else at the same office number is not her.
+    const other = await waitingCard('Jane Desk', 'jane@title.example', { details: [{ ...detail, id: 'd-jane-1' }] })
+    const { ids } = await byHand('Pia  PHONE', null, '(360) 555-0165')
+    expect((await cards(d)).cards.map((c) => c.name)).toEqual(['Jane Desk'])
+    expect(await row(pia.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
+    expect(await row(other.id)).toMatchObject({ state: 'proposed', contactId: null })
+    await sayNo(db, d, other.id)
+  })
+
+  it('a helper looking links nothing; the agent looking does', async () => {
+    const hy = await waitingCard('Hy Helper', 'hy@example.com')
+    const { ids } = await byHand('Hy Helper', 'hy@example.com')
+    expect(await listStatus(db, d, { link: false })).toMatchObject({ cards: 1 })
+    expect(await listPage(db, d, 'cards', undefined, { link: false })).toMatchObject({ left: 1 })
+    expect(await row(hy.id)).toMatchObject({ state: 'proposed', contactId: null })
+    expect(await listStatus(db, d)).toMatchObject({ cards: 0 })
+    expect(await row(hy.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
+  })
+
   it('from her phone with a number only: matched by the number, and off the tick list', async () => {
     const moe = await waitingCard('Moe Mobile', null, { state: 'new', proposal: null, inPhone: true, phoneDigits: ['3605550163'], lastAt: null, firstAt: null, inCount: 0 })
     expect(await listPage(db, d, 'ticks')).toMatchObject({ people: [{ name: 'Moe Mobile' }] })
@@ -756,6 +778,11 @@ describe('someone already in Contacts', () => {
     expect(await addTicked(db, d, [{ personId: moe.id, as: 'lead_buyer' }], 'user-1')).toEqual({ added: 0 })
     expect(await row(moe.id)).toMatchObject({ state: 'yes', contactId: ids[0] })
     expect(await named('Moe Mobile')).toHaveLength(1)
+    // Her husband, in her phone under the same home number and no address, is not her: he stays on the tick list.
+    const mel = await waitingCard('Mel Mobile', null, { state: 'new', proposal: null, inPhone: true, phoneDigits: ['3605550163'], lastAt: null, firstAt: null, inCount: 0 })
+    expect(await listPage(db, d, 'ticks')).toMatchObject({ people: [{ name: 'Mel Mobile' }], left: 1 })
+    expect(await row(mel.id)).toMatchObject({ state: 'new', contactId: null })
+    expect(await addTicked(db, d, [{ personId: mel.id, as: 'lead_buyer' }], 'user-1')).toEqual({ added: 1 })
   })
 
   it('a couple on one home phone, each with their own address, are still two people', async () => {

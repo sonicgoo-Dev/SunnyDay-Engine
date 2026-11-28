@@ -193,10 +193,15 @@ is read, and again at the moment of a Yes, a No, "Yes to all" or a tick,
 so a page left open cannot make a second contact either: she is told
 "They are already in your contacts".
 
-- Matched by a whole email address. By a phone number only when one side
-  has no address, so a couple on one home phone stay two people (the same
-  rule as the sort).
-- Someone she said No to stays a No.
+- Matched with care, because a wrong link is silent: by a whole email
+  address; or by a phone number only when the name is the same too and
+  one side has no address. So a couple on one home phone, or someone at an
+  office on its main line, stay their own people. The numbers looked at
+  are those from her own contacts and those found in the mail.
+- Someone she said No to stays a No. Machine mail in "Not contacts" is
+  left alone.
+- Only the agent's own visit links anyone; a helper looking changes
+  nothing.
 - `npm run duplicates` counts people already in Contacts more than once,
   for each workspace: numbers only, never a name, and it changes nothing.
   The hosted database takes no connections from outside, so the count on
@@ -205,6 +210,26 @@ so a page left open cannot make a second contact either: she is told
 - "from an email on ..." now goes by the Pacific calendar, like the card
   dates, for details found from now on. A detail already found keeps the
   day it was saved with: only the day was kept, not the hour.
+
+Fresh review (Nov 28, 2026). Fixed, each with a test: a card whose only
+match was a phone number found in the mail could still become a second
+contact; a phone number alone could link two different people (a spouse,
+a colleague on an office line), so the name must now match too; a
+helper's visit could link a card; rows are now read in a fixed order.
+
+Known and left, for Eric to decide:
+
+- A card for someone she has **put away** is linked to that hidden
+  contact and leaves the list, rather than making a second one. She is
+  not told. The other choice is to leave such cards waiting.
+- Two people who share one email address are one person to List Builder
+  everywhere, so a card on a couple's shared address links to whichever
+  of them is in Contacts.
+- A link cannot be undone from the screen. With the matching above a
+  wrong one should be rare.
+- Someone added by hand under a different spelling of their name, with
+  only a phone number in common, is not matched: the card stays, and a
+  Yes makes a second contact.
 
 The everyday five-minute read of the second mailbox reads its sent folder
 too (Eric, Nov 18, 2026), so her replies from that address show in each

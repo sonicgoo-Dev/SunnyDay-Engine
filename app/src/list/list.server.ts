@@ -39,8 +39,9 @@ async function told<T extends object>(me: Me, work: () => Promise<T>): Promise<T
 const done = (me: Me, work: () => Promise<unknown>): Promise<Done> => told(me, async () => (await work(), {}))
 
 export type StatusView = ListStatus & { canChange: boolean }
-export const status = async (me: Me): Promise<StatusView> => ({ ...(await listStatus(getDb(), me.workspaceId)), canChange: me.role === 'agent' })
-export const page = (me: Me, view: 'cards' | 'details' | 'ticks' | 'not', q?: string): Promise<ListPage> => listPage(getDb(), me.workspaceId, view, q)
+// A waiting person she has since added by hand is linked to their page as these are read, but only on the agent's own visit.
+export const status = async (me: Me): Promise<StatusView> => ({ ...(await listStatus(getDb(), me.workspaceId, { link: me.role === 'agent' })), canChange: me.role === 'agent' })
+export const page = (me: Me, view: 'cards' | 'details' | 'ticks' | 'not', q?: string): Promise<ListPage> => listPage(getDb(), me.workspaceId, view, q, { link: me.role === 'agent' })
 
 /** Her tap, and nothing else, starts a year's read. */
 export const start = (me: Me) => told(me, () => startYear(getDb(), me.workspaceId, me.userId).then(({ year }) => ({ year })))
