@@ -302,9 +302,11 @@ when" test has passed and its help pages are written.
 mail has been read and produced about 700 cards; she has answered a few
 hundred and is finishing the rest at her own pace. Waiting cards now come
 newest first and show a "Last email" date (put on main Nov 28, 2026).
-Known gap: adding a person by hand while their card still waits makes a
-duplicate if she later taps Yes; a small follow-up is proposed. Build 4
-stays unticked until its "Done when" test passes on her real mail.
+Adding a person by hand while their card still waits no longer makes a
+duplicate: the card links to that contact and leaves the list (live Nov
+28, 2026). Two people sharing one email address are still one card and
+one contact; revisit after the test group starts. Build 4 stays unticked
+until its "Done when" test passes on her real mail.
 
 ## Still needed, from whom, by which build
 
