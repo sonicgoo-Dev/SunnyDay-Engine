@@ -97,12 +97,23 @@ export function sourceLine(s: { from: 'email' | 'google' | 'phone'; at?: string 
 export const HOME_TIME_ZONE = 'America/Los_Angeles'
 const dayThere = new Intl.DateTimeFormat('en-US', { timeZone: HOME_TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric' })
 
+function dayOf(iso: string | null): { month: string; day: number; year: number } | null {
+  const at = iso ? new Date(iso) : null
+  if (!at || Number.isNaN(at.getTime())) return null
+  const part = (type: string) => Number(dayThere.formatToParts(at).find((p) => p.type === type)?.value)
+  return { month: MONTHS[part('month') - 1]!, day: part('day'), year: part('year') }
+}
+
 /** "Last email Nov 9, 2026": the newest message with this person, either way. Empty when they were not found in mail. */
 export function lastEmailLine(lastAt: string | null): string {
-  const at = lastAt ? new Date(lastAt) : null
-  if (!at || Number.isNaN(at.getTime())) return ''
-  const part = (type: string) => Number(dayThere.formatToParts(at).find((p) => p.type === type)?.value)
-  return `Last email ${MONTHS[part('month') - 1]} ${part('day')}, ${part('year')}`
+  const d = dayOf(lastAt)
+  return d ? `Last email ${d.month} ${d.day}, ${d.year}` : ''
+}
+
+/** "Nov 2026", by the same calendar, so the two dates on one card never disagree. */
+export function monthLine(iso: string | null): string {
+  const d = dayOf(iso)
+  return d ? `${d.month} ${d.year}` : ''
 }
 
 /** A detail's value, checked for its kind. Null when it is not a usable value (so it is never shown or saved). */

@@ -25,6 +25,7 @@ import {
   clientStagesFor,
   defaultsFor,
   lastEmailLine,
+  monthLine,
   withoutPhotos,
   yesInput,
   type CardNeed,
@@ -175,8 +176,7 @@ function Cards({ first, left, status, onMore }: { first: CardView[]; left: numbe
 
 const NEED_WORDS: Record<CardNeed, string> = { name: 'their name', kind: 'what they are to you', side: 'buyer or seller', stage: 'the stage they are at' }
 const SIDE_WORDS = { buyer: 'Buyer', seller: 'Seller', both: 'Buyer and seller' } as const
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const monthOf = (iso: string | null) => (iso ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : '')
+const monthOf = monthLine
 
 /** "8 emails from them, 5 from you, May 2025 to Nov 2026", or where else they were found. */
 function mailLine(c: CardView): string {

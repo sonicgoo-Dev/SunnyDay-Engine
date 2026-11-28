@@ -173,6 +173,14 @@ own test.
   email on ..." beside a detail still goes by the world's clock, so it can
   read one day late for an evening email.
 
+Fresh review (Nov 28, 2026): nothing serious. Fixed: the months on the
+card ("May 2026 to Nov 2026") now go by the same calendar as the last
+email date, so the two never disagree; the test for people tied on one
+message now uses fourteen of them. Known and left, there before this
+change: if she taps "Keep going" in the same instant as her last answer,
+the ten she just answered can show once more. A Yes on one is refused, so
+nothing is harmed; opening the page again clears it.
+
 The everyday five-minute read of the second mailbox reads its sent folder
 too (Eric, Nov 18, 2026), so her replies from that address show in each
 person's story. Each folder keeps its own place. This changes Build 2's

@@ -14,7 +14,7 @@ import { aiSpend, contact, job, listMail, listPerson, listRun, mailMessage, work
 import { inWorkspace } from '../src/db/workspace.js'
 import { addTicked, keepDetails, listPage, listStatus, pullOut, sayNo, sayYes, yesToAll } from '../src/list/confirm.js'
 import { PeopleBook, takeInPeople } from '../src/list/people.js'
-import { PAGE_SIZE, cardNeeds, clientStagesFor, defaultsFor, lastEmailLine, looksAutomated, minutesFor, phoneKey, sourceLine, stageIn, withoutPhotos, yesInput, type CardView } from '../src/list/rules.js'
+import { PAGE_SIZE, cardNeeds, clientStagesFor, defaultsFor, lastEmailLine, looksAutomated, monthLine, minutesFor, phoneKey, sourceLine, stageIn, withoutPhotos, yesInput, type CardView } from '../src/list/rules.js'
 import { GOOGLE_PART, ListRefused, readRunPage, readRunPeople, startYear, type ListDeps } from '../src/list/runs.js'
 import { isMachine, recipientsIn, sortRun } from '../src/list/sort.js'
 import { betterName, holdToTheMail, pickMessages, resumePausedRuns, thinkBatch } from '../src/list/think.js'
@@ -232,6 +232,9 @@ describe('the rules', () => {
     expect(lastEmailLine('2026-07-04T06:59:00.000Z')).toBe('Last email Jul 3, 2026')
     expect(lastEmailLine(null)).toBe('')
     expect(lastEmailLine('not a date')).toBe('')
+    // The months on the same card go by the same calendar: the evening of Nov 30 is not December.
+    expect([lastEmailLine('2026-12-01T01:00:00.000Z'), monthLine('2026-12-01T01:00:00.000Z')]).toEqual(['Last email Nov 30, 2026', 'Nov 2026'])
+    expect(monthLine(null)).toBe('')
   })
 
   it('a message is cut down to its own words: no quoted reply, no markup, never long', () => {
@@ -732,11 +735,15 @@ describe('the order of the cards', () => {
     expect(await names()).toEqual(['Person 13', 'Person 11', 'Person 12', 'Nora Nomail'])
   })
 
-  it('two people whose last email is the very same message go by name, the same way every time', async () => {
+  it('people whose last email is the very same message go by name, the same way every time', async () => {
+    // Twelve more, all on one message, added in an order that is not by name.
     const at = new Date(daysAgo(0))
+    const tied = ['Hugo', 'Abel', 'Zora', 'Mina', 'Cleo', 'Ines', 'Bram', 'Wren', 'Dov', 'Fern', 'Gil', 'Etta']
+    await inWorkspace(db, c, (tx) => tx.insert(listPerson).values(tied.map((name) => ({ workspaceId: c, name, emails: [`${name.toLowerCase()}@example.com`], inMail: true, inCount: 1, firstAt: at, lastAt: at, state: 'proposed' as const, proposal: proposal('low') }))))
     await inWorkspace(db, c, (tx) => tx.update(listPerson).set({ lastAt: at }).where(eq(listPerson.name, 'Person 11')))
-    expect(await names()).toEqual(['Person 11', 'Person 13', 'Person 12', 'Nora Nomail'])
-    expect(await names()).toEqual(['Person 11', 'Person 13', 'Person 12', 'Nora Nomail'])
+    const sorted = [...tied, 'Person 11', 'Person 13'].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase())).slice(0, PAGE_SIZE)
+    expect(await names()).toEqual(sorted)
+    expect(await names()).toEqual(sorted)
   })
 })
 
