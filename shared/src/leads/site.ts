@@ -78,17 +78,27 @@ export type DoorAnswer =
 const REFUSED = { ok: false as const, why: 'refused' as const }
 
 /**
+ * Whether a request could possibly be proven, judged from its three top
+ * lines alone: the right shapes, and a time that is not stale. Asked
+ * before the message is read or the database is touched, so a request that
+ * cannot be right costs nothing.
+ */
+export function couldBeProven(req: { keyId: string | null; time: string | null; signature: string | null }, now = new Date()): boolean {
+  if (!req.keyId || !req.time || !req.signature) return false
+  if (!UUID.test(req.keyId.toLowerCase()) || !/^\d{9,11}$/.test(req.time) || !/^[0-9a-f]{64}$/.test(req.signature)) return false
+  return Math.abs(now.getTime() / 1000 - Number(req.time)) <= CLOCK_SLACK_SECONDS
+}
+
+/**
  * One request at the door. `keyId` is the workspace the add-on says it
  * belongs to, `time` the moment it signed, `signature` its proof.
  */
 export async function acceptSubmission(deps: { db: Db; connectionKey: string; now?: () => Date }, req: { keyId: string | null; time: string | null; signature: string | null; body: string }): Promise<DoorAnswer> {
   const { db, connectionKey } = deps
   const now = deps.now?.() ?? new Date()
-  if (!connectionKey || !req.keyId || !req.time || !req.signature) return REFUSED
+  if (!connectionKey || !couldBeProven(req, now) || !req.keyId || !req.time || !req.signature) return REFUSED
   if (Buffer.byteLength(req.body, 'utf8') > MAX_SUBMISSION_BYTES) return REFUSED
   const workspaceId = req.keyId.toLowerCase()
-  if (!UUID.test(workspaceId) || !/^\d{9,11}$/.test(req.time) || !/^[0-9a-f]{64}$/.test(req.signature)) return REFUSED
-  if (Math.abs(now.getTime() / 1000 - Number(req.time)) > CLOCK_SLACK_SECONDS) return REFUSED
 
   const [site] = await inWorkspace(db, workspaceId, (tx) => tx.select({ sealed: siteConnection.sealed }).from(siteConnection))
   if (!site) return REFUSED

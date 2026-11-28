@@ -14,7 +14,7 @@ import { inWorkspace } from '../src/db/workspace.js'
 import { leadAlerts, notALead, openAlert, LeadRefused } from '../src/leads/answers.js'
 import { takeInSubmission } from '../src/leads/capture.js'
 import { whoIsKnown } from '../src/leads/known.js'
-import { couldBeNotice, readNotice, readNoticeAnswers } from '../src/leads/notice.js'
+import { couldBeNotice, outsideAddress, readNotice, readNoticeAnswers } from '../src/leads/notice.js'
 import { formKind, formLine, leadSource, personIn, sidesFor, wantsFrom } from '../src/leads/rules.js'
 import { LEAD_FORM, MAX_PER_HOUR, acceptSubmission, ensureFormJobs, makeSiteKey, removeSite, signatureFor, siteStatus } from '../src/leads/site.js'
 import { LEAD_LOOK, holdToTheMessage, queueLooks, resumePausedLooks, spotBatch, switchedOnAt, type LeadDeps } from '../src/leads/spot.js'
@@ -521,6 +521,15 @@ describe("a form's notice email, the safety net", () => {
   it('reads both layouts a notice may have', () => {
     expect(readNoticeAnswers('Name: Pat Buyer\nEmail: pat@example.com\nMessage: Hello there')).toEqual([{ label: 'Name', value: 'Pat Buyer' }, { label: 'Email', value: 'pat@example.com' }, { label: 'Message', value: 'Hello there' }])
     expect(readNoticeAnswers('Name\nPat Buyer\n\nEmail\npat@example.com')).toEqual([{ label: 'Name', value: 'Pat Buyer' }, { label: 'Email', value: 'pat@example.com' }])
+    // A heading line or two above the answers does not throw the reading off.
+    expect(readNoticeAnswers('You have a new submission\nName\nPat Buyer\nEmail\npat@example.com\nPhone\n360-555-0100')).toEqual([{ label: 'Name', value: 'Pat Buyer' }, { label: 'Email', value: 'pat@example.com' }, { label: 'Phone', value: '360-555-0100' }])
+    expect(readNoticeAnswers('New entry\nfrom your website\nName\nPat Buyer\nEmail\npat@example.com')).toContainEqual({ label: 'Email', value: 'pat@example.com' })
+  })
+
+  it('text that is not laid out as a form is not a form: a note with an address in it gives no answers', () => {
+    expect(readNoticeAnswers('Joe Smith\njoe@plumb.example\nHe can come Tuesday\nCall after 5')).toEqual([])
+    expect(readNoticeAnswers('Thanks for your inquiry. I will call you tomorrow.\nAmy')).toEqual([])
+    expect(outsideAddress('Reach joe@plumb.example or amy@amysite.example.', { siteUrl: 'https://amysite.example', ownAddresses: ['amy@olypen.example'] })).toBe('joe@plumb.example')
   })
 
   it('knows a notice by who sent it and what its subject says', () => {
@@ -530,6 +539,8 @@ describe("a form's notice email, the safety net", () => {
     // A stranger cannot pass off a message as a notice, and her own ordinary mail is not one.
     expect(couldBeNotice({ fromEmail: 'stranger@example.com', subject: 'Relocation inquiry' }, site)).toBe(false)
     expect(couldBeNotice({ fromEmail: AMY, subject: 'Lunch on Friday' }, site)).toBe(false)
+    // Her own reply to someone is never a notice, whatever its subject says.
+    expect(couldBeNotice({ fromEmail: AMY, subject: 'Re: Relocation inquiry' }, site)).toBe(false)
     expect(readNotice({ subject: 'Contact', text: 'Just one line' }, site)).toBeNull()
     expect(readNotice({ subject: 'Contact', text: `Name\nAmy\nEmail\n${AMY}` }, site)).toBeNull()
   })
@@ -579,15 +590,120 @@ describe("a form's notice email, the safety net", () => {
     clock = NOW
   })
 
-  it('a notice whose words cannot be read is tried again, not dropped', async () => {
-    await arrive({ id: 'n-unread', min: 95, from: 'wordpress@amysite.example', subject: 'Contact form submission', text: '' })
+  it('a notice whose words cannot be fetched waits for the next read, without holding up anything else', async () => {
+    says['meanwhile@example.com'] = { verdict: 'lead', kind: 'buyer', line: 'Wants to buy.' }
+    await arrive({ id: 'n-unread', min: 95, from: 'wordpress@amysite.example', subject: 'Contact form submission', text: '' }, { id: 'm-meanwhile', min: 96, from: 'meanwhile@example.com', name: 'Mia Meanwhile', subject: 'Buying', text: 'I want to buy a home.' })
     texts.delete('n-unread')
-    await queueLooks(db, a, new Date(T0 + 500 * MIN))
-    await expect(spotBatch(deps(), a)).rejects.toThrow('a form notice could not be read yet')
+    // It ends quietly (no failure, no endless turns), the notice still waits, and the other message was looked at.
+    expect(await lookAtAll()).toBe('done')
     expect(await inWorkspace(db, a, (tx) => tx.select().from(leadCheck))).toHaveLength(1)
+    expect(await contactByEmail('meanwhile@example.com')).toMatchObject({ fullName: 'Mia Meanwhile' })
     texts.set('n-unread', noticeText('Unread', 'test.unread@example.com', 'Message\nPlease call.'))
     expect(await spotBatch(deps({ spotter: null }), a)).toBe('done')
     expect(await contactByEmail('test.unread@example.com')).toMatchObject({ fullName: 'Test Unread' })
+  })
+
+  it('her own note to herself, and her own reply, are never read as a form, and none of their words are kept', async () => {
+    asked.length = 0
+    const before = (await alertsFor()).length
+    await arrive(
+      { id: 'self-note', min: 110, from: AMY, to: AMY, out: true, subject: 'Contact info for the plumber', text: 'Joe Smith\njoe@plumb.example\nHe can come Tuesday PLUMBERWORD\nCall after 5' },
+      { id: 'self-reply', min: 111, from: AMY, to: 'someone.else@example.com', out: true, subject: 'Re: your inquiry', text: 'Name\nAmy\nEmail\nreply.target@example.com' },
+      { id: 'self-plain', min: 112, from: AMY, to: 'friend@example.com', out: true, subject: 'Lunch', text: 'See you at noon.' },
+    )
+    expect(await lookAtAll()).toBe('done')
+    expect(asked).toEqual([])
+    expect(await alertsFor()).toHaveLength(before)
+    for (const nobody of ['joe@plumb.example', 'reply.target@example.com']) expect(await contactByEmail(nobody), nobody).toBeNull()
+    const kept = await inWorkspace(db, a, async (tx) => JSON.stringify([await tx.select().from(formSubmission), await tx.select().from(contact), await tx.select().from(leadAlert)]))
+    expect(kept).not.toContain('PLUMBERWORD')
+  })
+
+  it('a notice her site sends through her own account to another of her addresses is still read', async () => {
+    await arrive({ id: 'n-other-to', min: 115, from: AMY, to: OLD, out: true, subject: 'Buyer inquiry', text: noticeText('Otherto', 'test.otherto@example.com') })
+    expect(await lookAtAll()).toBe('done')
+    expect(await contactByEmail('test.otherto@example.com')).toMatchObject({ fullName: 'Test Otherto' })
+  })
+
+  it('mail from the site that is not laid out as a form is not lost and not trusted: the Lead Spotter judges it, and it is marked "Not sure"', async () => {
+    asked.length = 0
+    says['odd.layout@example.com'] = { verdict: 'lead', kind: 'buyer', line: 'Wants to buy a home near the water.' }
+    await arrive(
+      { id: 'n-odd', min: 120, from: 'wordpress@amysite.example', subject: 'New inquiry', text: 'Somebody wrote in. Their address is odd.layout@example.com and they want a home near the water.' },
+      // Forged to look as if it came from her site: judged like any stranger's mail, and here judged not a lead.
+      { id: 'n-forged', min: 121, from: 'wordpress@amysite.example', subject: 'New inquiry', text: 'Buy our marketing package. Write to seller@spam.example today.' },
+    )
+    expect(await lookAtAll()).toBe('done')
+    expect(asked.map((x) => x.fromEmail).sort()).toEqual(['odd.layout@example.com', 'seller@spam.example'])
+    expect((await alertsFor()).find((x) => x.source.includes('New inquiry'))).toMatchObject({ unsure: true, kind: 'buyer', source: 'Website form: New inquiry (read from its notice email)' })
+    expect(await contactByEmail('seller@spam.example')).toBeNull()
+    expect(await inWorkspace(db, a, (tx) => tx.select().from(formSubmission).where(eq(formSubmission.entryKey, `${gmailId}:n-odd`)))).toEqual([])
+  })
+
+  it('a notice about someone she marked "Not a lead" raises nothing', async () => {
+    await inWorkspace(db, a, (tx) => tx.insert(leadLesson).values({ workspaceId: a, address: 'taught@example.com' }))
+    await arrive({ id: 'n-taught', min: 125, from: 'wordpress@amysite.example', subject: 'Contact form', text: noticeText('Taught', 'taught@example.com') })
+    expect(await lookAtAll()).toBe('done')
+    expect(await contactByEmail('taught@example.com')).toBeNull()
+    await inWorkspace(db, a, (tx) => tx.delete(leadLesson).where(eq(leadLesson.address, 'taught@example.com')))
+  })
+})
+
+describe('when something goes wrong part-way', () => {
+  it("a stranger's email whose words cannot be fetched just now is not judged on its subject: it waits for the next read", async () => {
+    asked.length = 0
+    says['hiccup@example.com'] = { verdict: 'lead', kind: 'seller', line: 'Wants to sell.' }
+    await arrive({ id: 'm-hiccup', min: 130, from: 'hiccup@example.com', name: 'Hal Hiccup', subject: 'Hello', text: 'I would like to sell my home.' })
+    texts.delete('m-hiccup')
+    expect(await lookAtAll()).toBe('done')
+    expect(asked).toEqual([])
+    expect(await inWorkspace(db, a, (tx) => tx.select().from(leadCheck))).toHaveLength(1)
+    texts.set('m-hiccup', 'I would like to sell my home.')
+    expect(await lookAtAll()).toBe('done')
+    expect(asked.map((x) => x.text)).toEqual(['I would like to sell my home.'])
+    expect(await contactByEmail('hiccup@example.com')).toMatchObject({ fullName: 'Hal Hiccup', sellerStage: 'New' })
+    // After half an hour of not being fetchable it is judged on its top lines, rather than never.
+    await arrive({ id: 'm-gone', min: 131, from: 'gone@example.com', name: 'Gia Gone', subject: 'Looking to buy in Sequim', text: '' })
+    texts.delete('m-gone')
+    await lookAtAll()
+    await inWorkspace(db, a, (tx) => tx.update(leadCheck).set({ createdAt: new Date(Date.now() - 31 * MIN) }))
+    says['gone@example.com'] = { verdict: 'unsure', kind: 'buyer', line: 'May want to buy in Sequim.' }
+    expect(await lookAtAll()).toBe('done')
+    expect((await alertsFor()).find((x) => x.name === 'Gia Gone')).toMatchObject({ unsure: true })
+  })
+
+  it('the one line cannot carry a phone number, a link or an address that the message does not', () => {
+    const input: SpotInput = { door: 'email', fromName: 'X', fromEmail: 'x@example.com', subject: 'Hi', text: 'Please call me on 360-555-0150 about a home.' }
+    const line = (l: string) => holdToTheMessage({ ...NOT_SURE, verdict: 'lead', line: l }, input).line
+    expect(line('Wants a call on 360-555-0150 about a home.')).toBe('Wants a call on 360-555-0150 about a home.')
+    expect(line('Urgent: call 900-555-0199 now.')).toBe('')
+    expect(line('See www.bad.example for details.')).toBe('')
+    expect(line('Write to trick@bad.example.')).toBe('')
+    expect(line('Wants a 3 bedroom home under 600.')).toBe('Wants a 3 bedroom home under 600.')
+  })
+
+  it('an address the Contacts page cannot keep still makes one lead, not one for every email', async () => {
+    asked.length = 0
+    says['josé@example.com'] = { verdict: 'lead', kind: 'buyer', line: 'Wants to buy.' }
+    await arrive({ id: 'm-jose1', min: 140, from: 'josé@example.com', name: 'José Unusual', subject: 'Buying', text: 'I want to buy.' })
+    await lookAtAll()
+    await arrive({ id: 'm-jose2', min: 141, from: 'josé@example.com', name: 'José Unusual', subject: 'Buying again', text: 'Still looking.' })
+    await lookAtAll()
+    expect(await listContacts(db, a, { q: 'José Unusual' })).toHaveLength(1)
+    expect(asked).toHaveLength(1)
+  })
+
+  it('the same submission arriving by both doors at the very same moment is one lead', async () => {
+    clock = T0 + 200 * MIN
+    const sentAt = Math.floor((T0 + 199 * MIN) / 1000)
+    expect(await post(siteKey, bodyOf({ entryId: 301, formName: 'Buyer inquiry', submittedAt: sentAt, answers: person('Race', 'test.race@example.com') }))).toEqual({ ok: true, kind: 'stored' })
+    const [viaAddon] = await inWorkspace(db, a, (tx) => tx.select().from(formSubmission).where(eq(formSubmission.entryKey, '301')))
+    const [viaNotice] = await inWorkspace(db, a, (tx) => tx.insert(formSubmission).values({ workspaceId: a, door: 'notice', entryKey: 'race-notice', formName: 'Buyer inquiry', submittedAt: new Date(T0 + 200 * MIN), answers: person('Race', 'test.race@example.com'), personName: 'Test Race', personEmail: 'test.race@example.com' }).returning())
+    const outcomes = await Promise.all([takeInSubmission({ db, spotter: null }, a, viaAddon!.id), takeInSubmission({ db, spotter: null }, a, viaNotice!.id)])
+    expect(outcomes.sort()).toEqual(['duplicate', 'lead'])
+    expect(await listContacts(db, a, { q: 'test.race@example.com' })).toHaveLength(1)
+    expect((await alertsFor()).filter((x) => x.name === 'Test Race')).toHaveLength(1)
+    clock = NOW
   })
 })
 

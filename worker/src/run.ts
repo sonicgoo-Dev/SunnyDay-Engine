@@ -110,7 +110,7 @@ async function doJob(deps: WorkerDeps, j: Job): Promise<void> {
       if (s.LEAD_CAPTURE !== 'on') return finish(deps.db, j.id)
       const outcome = await spotBatch({ db: deps.db, connectionKey: s.CONNECTION_KEY, google, fetch: deps.fetch, spotter: deps.spotter ?? null, ...(deps.imapTexts ? { imapTexts: deps.imapTexts } : {}) }, j.workspaceId).catch((err: unknown) => {
         // An error from the AI could carry words from a message: only its kind is kept.
-        if (err instanceof Error && (err.name === 'GoogleBusy' || err.name === 'NoticeNotRead')) throw err
+        if (err instanceof Error && err.name === 'GoogleBusy') throw err
         throw new AiDidNotAnswer(err)
       })
       await finish(deps.db, j.id)

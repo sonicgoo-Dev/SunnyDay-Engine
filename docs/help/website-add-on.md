@@ -12,7 +12,8 @@ answers to SunnyDay, where they become a new lead.
   a secure connection.
 - Prove it is your site, with a private key from your SunnyDay Settings.
 - Keep a form and try again, for up to a day, if SunnyDay cannot be
-  reached.
+  reached. Your visitor is never kept waiting while it does.
+- Leave out anything your site's own spam check has marked as spam.
 - Show one page in your site's admin: **Settings**, then **SunnyDay
   Leads**. It says connected or not, and when it last sent.
 

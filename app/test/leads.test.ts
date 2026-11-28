@@ -23,7 +23,7 @@ Object.assign(process.env, {
 const { getSignIn, signedIn } = await import('@/auth/auth.server')
 const { closeServer, getDb, setReady } = await import('@/server/db.server')
 const leads = await import('@/leads/leads.server')
-const { receiveForm } = await import('@/leads/door.server')
+const { forgetRefusals, receiveForm } = await import('@/leads/door.server')
 const settings = await import('@/settings/settings.server')
 
 setReady(true)
@@ -88,6 +88,7 @@ describe('the add-on key in Settings', () => {
 })
 
 describe('the website door, as a request meets it', () => {
+  beforeAll(() => forgetRefusals())
   it('a signed submission is accepted and says only "ok"', async () => {
     const res = await receiveForm(request(submission(1, 'test.door@example.com')))
     expect(res.status).toBe(200)
@@ -106,7 +107,6 @@ describe('the website door, as a request meets it', () => {
       receiveForm(request(body, { key: `sd1.${other.me.workspaceId}.${key.split('.')[2]}` })),
       receiveForm(request(body, { key: `sd1.not-a-workspace.${key.split('.')[2]}` })),
       receiveForm(new Request('https://app.example.com/api/forms/fluent', { method: 'POST', body })),
-      receiveForm(request(JSON.stringify({ type: 'submission', pad: 'x'.repeat(150_000) }))),
     ])
     for (const res of answers) {
       expect(res.status).toBe(401)
@@ -116,8 +116,23 @@ describe('the website door, as a request meets it', () => {
     expect(await inWorkspace(db, other.me.workspaceId, (tx) => tx.select().from(formSubmission))).toEqual([])
   })
 
-  it('proven but unreadable says so, so the add-on does not try it for ever', async () => {
+  it('proven but unreadable, or too large to be a form, says so, so the add-on does not try it for ever', async () => {
     expect((await receiveForm(request('{"type":"something else"}'))).status).toBe(422)
+    expect((await receiveForm(request(JSON.stringify({ type: 'submission', pad: 'x'.repeat(150_000) })))).status).toBe(422)
+    expect(await inWorkspace(db, agent.me.workspaceId, (tx) => tx.select().from(formSubmission))).toHaveLength(1)
+  })
+
+  it('a flood of unproven tries is turned away without the message being read, and the real site is let in again a minute on', async () => {
+    forgetRefusals()
+    const body = submission(50, 'test.flood@example.com')
+    for (let i = 0; i < 20; i++) expect((await receiveForm(request(body, { signature: 'e'.repeat(64) }))).status).toBe(401)
+    // Past the limit even a rightly signed message for that workspace is refused, unread, for the rest of the minute.
+    const unread = request(body)
+    expect((await receiveForm(unread)).status).toBe(401)
+    expect(unread.bodyUsed).toBe(false)
+    expect(await inWorkspace(db, agent.me.workspaceId, (tx) => tx.select().from(formSubmission))).toHaveLength(1)
+    forgetRefusals()
+    expect((await receiveForm(request(JSON.stringify({ type: 'ping' })))).status).toBe(200)
   })
 
   it('after she makes a new key, the old one opens nothing', async () => {

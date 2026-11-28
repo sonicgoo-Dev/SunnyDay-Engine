@@ -116,12 +116,17 @@ export async function takeInSubmission(deps: { db: Db; spotter?: Spotter | null 
       await tx.delete(formSubmission).where(eq(formSubmission.id, now.id))
       return 'duplicate'
     }
-    const known = await whoIsKnown(tx, { email: now.personEmail, phone: now.personPhone, name: now.personName }, { lessons: false })
+    // The add-on is proven to be her site, so its forms always count. A notice is only an email, so the lesson list applies to it.
+    const known = await whoIsKnown(tx, { email: now.personEmail, phone: now.personPhone, name: now.personName }, { lessons: now.door === 'notice' })
     const source = leadSource({ door: now.door === 'notice' ? 'notice' : 'form', formName: now.formName, pageUrl: now.pageUrl })
     if (known?.how === 'contact') {
       await tx.update(formSubmission).set({ state: 'done', contactId: known.contactId }).where(eq(formSubmission.id, now.id))
       await tx.insert(storyEvent).values({ workspaceId, contactId: known.contactId, kind: 'form', body: { text: now.formName, source } })
       return 'joined'
+    }
+    if (known?.how === 'lesson') {
+      await tx.delete(formSubmission).where(eq(formSubmission.id, now.id))
+      return 'gone'
     }
     if (known?.how === 'card') {
       // Their List Builder card stays where it is. The answers wait, and show on their page once she says Yes.

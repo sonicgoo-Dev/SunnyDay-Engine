@@ -249,8 +249,17 @@ State the server keeps (database pool, ready flag) hangs off one
   that and to "only sends"; `shared/test/addon.test.ts` runs its real
   code (needs PHP on this Mac) against SunnyDay's door.
 - **A notice email** is recognised by who sent it (the site's domain or
-  one of her own addresses) and its subject. Built on made-up notices;
-  the exact wording of a real one is still to be confirmed with Eric.
+  one of her own addresses) and its subject, and counts only when its
+  text is laid out as a form's questions with an Email or Phone question
+  (`readNoticeAnswers`). Her own notes, replies and forwards are never
+  read as one. Mail from the site that cannot be read as a form goes to
+  the Lead Spotter, marked "Not sure". Built on made-up notices; the
+  exact wording of a real one is still to be confirmed with Eric.
+- **The add-on never keeps a visitor waiting**: one 3-second try in the
+  visitor's request, none for two minutes after a failed one, and the
+  waiting list is worked through only by the site's timer and the
+  settings page. It asks Fluent Forms for a form's fields exactly as
+  Fluent Forms asks itself (`getEntryInputs`, `['admin_label','raw']`).
 - **Times**: the add-on within a minute; email and notice-email leads
   about 6 minutes (mail is read every 5).
 - **Tables** (`ws`, behind the wall): `site_connection`,

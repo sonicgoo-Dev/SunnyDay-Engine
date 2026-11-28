@@ -191,7 +191,7 @@ In `ws`, each behind the wall in the same change:
   Spotter with a pretend AI, the add-on off and a notice email in, a
   waiting-card sender, and a sender after "Not a lead". The real cost
   per message worked out from the made-up run.
-- [ ] 15. **Fresh reviewer**; fix what it finds. (Two readers: one for
+- [x] 15. **Fresh reviewer**; fix what it finds. (Two readers: one for
   the app, one for the WordPress add-on.)
 - [x] 16. Help pages: `docs/help/new-leads.md`, and
   `docs/help/website-add-on.md` with a line on page caches (a site
@@ -200,7 +200,7 @@ In `ws`, each behind the wall in the same change:
   protection can then block every visitor, as happened on the first
   tester's site; what to check). `CLAUDE.md`, `.env.example`,
   `render.yaml`.
-- [ ] 17. **Show Eric**, and stop.
+- [x] 17. **Show Eric**, and stop. Shown Nov 28, 2026; waiting for him to try it.
 
 After Eric's go-ahead, in this order, each its own yes:
 
@@ -276,6 +276,86 @@ notice that ever lands in Spam is not seen.
   mailing is looked at. At 30 such emails a day that is under 25 cents
   a month, inside her $20 limit. To be checked against the first real
   week.
+
+## Fresh review (Nov 28, 2026)
+
+Two independent readers: one for the app, one for the WordPress add-on.
+Found sound: nothing is stored at the website door without the site's
+key, and one site's key opens no other workspace; the wall on all five
+new tables; mail is only read and nothing is sent or drafted; every AI
+call goes through the spending limit; only mail from switch-on is
+looked at; "Not a lead" deletes nothing; the add-on puts nothing into
+any page.
+
+Fixed, each with a test:
+
+1. **The add-on never read the forms' real questions.** It asked Fluent
+   Forms in a way that always came back empty, so every answer would
+   have arrived named "Input text" or "Dropdown", and "where from" and
+   "when" would often have been missed. It now asks the way Fluent Forms
+   itself asks.
+2. **A visitor could be kept waiting after an outage.** The add-on sent
+   its whole waiting list inside one visitor's form request. Now a
+   visitor's request makes one 3-second try at most; after a failed try
+   no visitor waits at all for two minutes; the waiting list is worked
+   through by the site's own timer and the settings page only.
+3. **A slip of the paste deleted a working key.** The key is now checked
+   before it is saved.
+4. **Entries the site's spam check marked as spam were sent as leads.**
+   Now skipped.
+5. **The add-on's waiting list could lose a submission** when two things
+   wrote it at once. It is now merged, not written over.
+6. **A long answer, or one with emoji, was dropped whole.** Now shortened.
+7. **One stuck message held up the rest for a day.** Now let go after
+   twenty tries.
+8. **Entry numbers could collide** between a site and its staging copy.
+   The number is now tied to the site and the moment.
+9. **A wrong clock on the site looked like a wrong key.** The settings
+   page now says which it is.
+10. **Her own note to herself could become a "website form" lead**, with
+    her note kept. A notice now counts only when it is laid out as a
+    form's questions with an Email or Phone question; her own replies
+    and forwards are never read as one.
+11. **A real notice with a heading line above the answers was lost.**
+    The reader now allows for that. Mail from the site that still cannot
+    be read as a form goes to the Lead Spotter, marked "Not sure",
+    instead of being dropped.
+12. **A mail server hiccup made the Spotter judge a stranger on the
+    subject alone.** Such a message now waits for the next read, up to
+    half an hour.
+13. **One unreadable notice slowed all email leads for a day.** It now
+    waits quietly without holding anything up.
+14. **A notice sent through her own account to another of her addresses
+    was skipped.** Now handed over.
+15. **The door asked the database about every unproven request.**
+    Requests that cannot be right are now refused before the message is
+    read, and a flood is cut off after 20 tries a minute per workspace.
+16. **An unusual address made a new lead on every email.** Now one.
+17. **The one line on an alert could carry a planted phone number or
+    link.** A line with an address, link or long number that is not in
+    the message is now left blank.
+18. **"3 emails are waiting"** was a count on a screen. Now "Some email
+    is waiting".
+
+Left as it is, on purpose:
+
+- A website form from someone already in Contacts, or with a waiting
+  List Builder card, raises no alert (the brief's rule). For a waiting
+  card the form's answers show only once she says Yes to the card. See
+  "For Eric to decide".
+- The AI can be paid twice for one message in rare cases (a fault at
+  the exact moment between asking and saving). The cost is a fraction
+  of a cent and no second lead results.
+- Someone who knows her workspace number could, by flooding the door,
+  get the real site's forms turned away for as long as the flood lasts.
+  The add-on keeps and re-sends them, and the notice email still works.
+
+## For Eric to decide
+
+1. **A website form from someone already known.** Today it joins their
+   page quietly, as the brief says for email. Should a form always raise
+   an alert ("filled in your website form"), since a past client asking
+   for a home value is worth knowing about?
 
 ## To verify by Eric, not provable here
 

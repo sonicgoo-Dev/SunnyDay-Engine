@@ -328,9 +328,13 @@ function Website({ site, canChange, ready }: { site: SettingsView['site']; canCh
     setBusy(true)
     setAsking(null)
     setKey(null)
-    const done = await remove()
+    try {
+      const done = await remove()
+      setSaid(done.ok ? { good: true, text: 'Your website is disconnected. The add-on can no longer send to SunnyDay. Your leads are untouched.' } : { good: false, text: done.message })
+    } catch {
+      setSaid({ good: false, text: 'That did not go through. Please try again.' })
+    }
     setBusy(false)
-    setSaid(done.ok ? { good: true, text: 'Your website is disconnected. The add-on can no longer send to SunnyDay. Your leads are untouched.' } : { good: false, text: done.message })
     await router.invalidate()
   }
   async function copy() {

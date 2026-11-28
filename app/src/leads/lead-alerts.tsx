@@ -10,8 +10,6 @@ import { Notice } from '@/components/ui/choice'
 import { notALeadFn, openLeadFn } from './leads.functions'
 import type { AlertView, LeadsView } from './leads.schema'
 
-const emails = (n: number) => (n === 1 ? '1 email is' : `${n} emails are`)
-
 export function LeadAlerts({ leads }: { leads: LeadsView }) {
   if (leads.alerts.length === 0 && leads.waiting === 0) return null
   return (
@@ -22,8 +20,8 @@ export function LeadAlerts({ leads }: { leads: LeadsView }) {
       {leads.waiting > 0 && (
         <Notice>
           {leads.pausedWhy === 'limit'
-            ? `Looking for new leads in your mail is paused, because this month’s AI spending limit has been reached. ${emails(leads.waiting)} waiting to be looked at. Raise the limit in Settings, or it starts again on the 1st.`
-            : `Looking for new leads in your mail is not switched on yet. ${emails(leads.waiting)} waiting to be looked at.`}
+            ? 'Looking for new leads in your mail is paused, because this month’s AI spending limit has been reached. Some email is waiting to be looked at. Raise the limit in Settings, or it starts again on the 1st.'
+            : 'Looking for new leads in your mail is not switched on yet. Some email is waiting to be looked at.'}
         </Notice>
       )}
     </section>

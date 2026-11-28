@@ -70,7 +70,7 @@ mailbox is only read: nothing in it is marked, moved or deleted.
 ## If it says it is paused
 
 Looking at email costs a tiny amount each time, counted against your
-monthly AI limit. At the limit SunnyDay stops looking and says how many
-emails are waiting. Raise the limit in **Settings**, or it starts again
+monthly AI limit. At the limit SunnyDay stops looking and says that
+some email is waiting. Raise the limit in **Settings**, or it starts again
 on the 1st. Nothing is lost meanwhile. Website forms keep arriving either
 way.

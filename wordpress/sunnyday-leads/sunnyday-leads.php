@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       SunnyDay Leads
  * Description:       Sends each Fluent Forms submission to your SunnyDay CRM the moment it happens, so it becomes a new lead. It only sends. It changes nothing on your site.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SunnyDay CRM
@@ -43,6 +43,11 @@ const SUNNYDAY_LEADS_MAX_WAITING   = 50;
 const SUNNYDAY_LEADS_GIVE_UP_AFTER = 86400; // One day, in seconds.
 const SUNNYDAY_LEADS_MAX_ANSWERS   = 80;
 const SUNNYDAY_LEADS_MAX_BYTES     = 90000;
+// Never keep a visitor waiting long: a short try, and after a failed one, no more tries for two minutes.
+const SUNNYDAY_LEADS_TIMEOUT       = 3;
+const SUNNYDAY_LEADS_BACK_OFF      = 120;
+const SUNNYDAY_LEADS_PER_RUN       = 10;
+const SUNNYDAY_LEADS_MAX_TRIES     = 20;
 
 /** Where submissions are sent. Always SunnyDay, always over a secure connection. */
 function sunnyday_leads_endpoint()
@@ -51,15 +56,20 @@ function sunnyday_leads_endpoint()
     return strpos($url, 'https://') === 0 ? $url : SUNNYDAY_LEADS_DEFAULT_URL;
 }
 
-/** The saved key in its two parts, or null when none is saved or it is not a SunnyDay key. */
-function sunnyday_leads_key_parts()
+/** A key in its two parts, or null when it is not a SunnyDay key. */
+function sunnyday_leads_split_key($key)
 {
-    $key = trim((string) get_option(SUNNYDAY_LEADS_OPTION_KEY, ''));
-    $parts = explode('.', $key);
+    $parts = explode('.', trim((string) $key));
     if (count($parts) !== 3 || $parts[0] !== 'sd1' || $parts[1] === '' || strlen($parts[2]) < 32) {
         return null;
     }
     return array('id' => $parts[1], 'secret' => $parts[2]);
+}
+
+/** The saved key in its two parts, or null when none is saved. */
+function sunnyday_leads_key_parts()
+{
+    return sunnyday_leads_split_key(get_option(SUNNYDAY_LEADS_OPTION_KEY, ''));
 }
 
 function sunnyday_leads_status()
@@ -83,6 +93,11 @@ add_action('fluentform/submission_inserted', 'sunnyday_leads_on_submission', 20,
  * Runs on the server after Fluent Forms has saved a submission. Nothing
  * here can stop or change the submission: every failure is caught, and the
  * visitor sees the form's own thank-you message either way.
+ *
+ * The visitor is never kept waiting long. One short try is made. If
+ * SunnyDay did not answer a moment ago, no try is made at all: the
+ * submission goes on the waiting list, which is worked through later and
+ * never while a visitor waits.
  */
 function sunnyday_leads_on_submission($entry_id, $form_data, $form)
 {
@@ -94,13 +109,16 @@ function sunnyday_leads_on_submission($entry_id, $form_data, $form)
         if ($body === null) {
             return;
         }
+        $status = sunnyday_leads_status();
+        $last   = isset($status['last_result']) ? (string) $status['last_result'] : '';
+        $tried  = isset($status['last_try']) ? (int) $status['last_try'] : 0;
+        if (in_array($last, array('unreachable', 'refused', 'clock'), true) && time() - $tried < SUNNYDAY_LEADS_BACK_OFF) {
+            sunnyday_leads_keep_for_later($body);
+            return;
+        }
         $result = sunnyday_leads_send($body);
         if ($result === 'later' || $result === 'refused') {
             sunnyday_leads_keep_for_later($body);
-        }
-        // Anything that was waiting from an earlier hiccup goes along now.
-        if ($result === 'sent') {
-            sunnyday_leads_send_waiting();
         }
     } catch (\Throwable $e) {
         // Never let a fault here reach the visitor or the form.
@@ -123,7 +141,14 @@ function sunnyday_leads_flatten($value, $glue)
     if (is_bool($value)) {
         return $value ? 'Yes' : 'No';
     }
-    return is_scalar($value) ? trim(wp_strip_all_tags((string) $value)) : '';
+    // Fluent Forms has already made the text safe for a page; SunnyDay wants the words as typed.
+    return is_scalar($value) ? trim(wp_specialchars_decode(wp_strip_all_tags((string) $value), ENT_QUOTES)) : '';
+}
+
+/** Cut to a length SunnyDay accepts whatever the letters are (some count double there). */
+function sunnyday_leads_cut($text, $max)
+{
+    return mb_substr((string) $text, 0, $max);
 }
 
 /** "first_name" becomes "First name": used only when the form gives a field no label. */
@@ -150,46 +175,95 @@ function sunnyday_leads_is_internal($key)
     return (bool) preg_match('/password|passwd|card_number|cvc|cvv/i', $key);
 }
 
-/** The label each field was given in the form, by field name. Empty when Fluent Forms cannot say. */
-function sunnyday_leads_labels($form)
+/** What a field is called when the form gives it no label, by the kind of field it is. */
+function sunnyday_leads_label_for_kind($element)
 {
-    $labels = array();
+    $names = array(
+        'input_name'   => 'Name',
+        'input_email'  => 'Email',
+        'phone'        => 'Phone',
+        'textarea'     => 'Message',
+        'address'      => 'Address',
+        'input_url'    => 'Website',
+        'input_date'   => 'Date',
+    );
+    return isset($names[$element]) ? $names[$element] : '';
+}
+
+/**
+ * The form's own fields, by field name: the label each was given, and the
+ * kind of field it is. Empty when Fluent Forms cannot say.
+ *
+ * Asked for in exactly the way Fluent Forms itself asks when it saves a
+ * submission, so its own remembered copy is shared, never replaced by a
+ * narrower one.
+ */
+function sunnyday_leads_fields($form)
+{
+    $fields = array();
     try {
-        if (class_exists('\FluentForm\App\Modules\Form\FormFieldsParser') && method_exists('\FluentForm\App\Modules\Form\FormFieldsParser', 'getShortCodeInputs')) {
-            $inputs = \FluentForm\App\Modules\Form\FormFieldsParser::getShortCodeInputs($form, array('admin_label', 'label'));
-            if (is_array($inputs)) {
-                foreach ($inputs as $name => $input) {
-                    $label = '';
-                    if (is_array($input)) {
-                        $label = !empty($input['admin_label']) ? $input['admin_label'] : (!empty($input['label']) ? $input['label'] : '');
-                    }
-                    $labels[(string) $name] = trim(wp_strip_all_tags((string) $label));
-                }
+        $parser = '\FluentForm\App\Modules\Form\FormFieldsParser';
+        if (!class_exists($parser) || !is_callable(array($parser, 'getEntryInputs'))) {
+            return array();
+        }
+        $inputs = call_user_func(array($parser, 'getEntryInputs'), $form, array('admin_label', 'raw'));
+        if (!is_array($inputs)) {
+            return array();
+        }
+        foreach ($inputs as $name => $input) {
+            if (!is_array($input)) {
+                continue;
             }
+            $settings = (isset($input['raw']['settings']) && is_array($input['raw']['settings'])) ? $input['raw']['settings'] : array();
+            $element  = isset($input['element']) ? (string) $input['element'] : '';
+            $label    = !empty($settings['admin_field_label']) ? $settings['admin_field_label'] : (!empty($settings['label']) ? $settings['label'] : '');
+            $label    = trim(wp_strip_all_tags((string) $label));
+            $fields[(string) $name] = array('label' => $label !== '' ? $label : sunnyday_leads_label_for_kind($element), 'element' => $element);
         }
     } catch (\Throwable $e) {
         return array();
     }
-    return $labels;
+    return $fields;
 }
 
-/** The page the form was filled in on, as Fluent Forms recorded it. */
-function sunnyday_leads_page($entry_id, $form_data)
+/** Fluent Forms' own record of the submission, or null. A look-up only. */
+function sunnyday_leads_row($entry_id)
 {
     try {
         if (function_exists('wpFluent')) {
             $row = wpFluent()->table('fluentform_submissions')->find((int) $entry_id);
-            if ($row && !empty($row->source_url)) {
-                return (string) $row->source_url;
-            }
+            return is_object($row) ? $row : null;
         }
     } catch (\Throwable $e) {
-        // Fall through to the form's own note of the page.
-    }
-    if (is_array($form_data) && !empty($form_data['_wp_http_referer'])) {
-        return home_url((string) $form_data['_wp_http_referer']);
+        return null;
     }
     return null;
+}
+
+/** The page the form was filled in on, as Fluent Forms recorded it. */
+function sunnyday_leads_page($row, $form_data)
+{
+    $url = null;
+    if ($row && !empty($row->source_url)) {
+        $url = (string) $row->source_url;
+    } elseif (is_array($form_data) && !empty($form_data['_wp_http_referer'])) {
+        $url = home_url((string) $form_data['_wp_http_referer']);
+    }
+    return $url !== null && strlen($url) <= 2000 ? $url : null;
+}
+
+/** The message as SunnyDay receives it, or false when the words cannot be written down. */
+function sunnyday_leads_encode($entry_key, $title, $page, $answers)
+{
+    return wp_json_encode(array(
+        'type'        => 'submission',
+        'entryId'     => $entry_key,
+        'formName'    => $title,
+        'pageUrl'     => $page,
+        'siteUrl'     => home_url(),
+        'submittedAt' => time(),
+        'answers'     => $answers,
+    ));
 }
 
 /** The message SunnyDay receives for one submission, or null when there is nothing to send. */
@@ -198,22 +272,31 @@ function sunnyday_leads_body($entry_id, $form_data, $form)
     if (!is_array($form_data)) {
         return null;
     }
-    $labels = sunnyday_leads_labels($form);
+    $row = sunnyday_leads_row($entry_id);
+    // What the site's own spam check has marked as spam is not a lead.
+    if ($row && isset($row->status) && (string) $row->status === 'spam') {
+        return null;
+    }
+    $fields  = sunnyday_leads_fields($form);
     $answers = array();
     foreach ($form_data as $key => $value) {
+        $key = (string) $key;
         if (sunnyday_leads_is_internal($key)) {
             continue;
         }
-        // When the form names its own fields, only those are sent.
-        if ($labels && !array_key_exists((string) $key, $labels)) {
+        // When the form names its own fields, only those are sent, and never a password.
+        if ($fields && !isset($fields[$key])) {
+            continue;
+        }
+        if (isset($fields[$key]) && $fields[$key]['element'] === 'input_password') {
             continue;
         }
         $text = sunnyday_leads_flatten($value, $key === 'names' ? ' ' : ', ');
         if ($text === '') {
             continue;
         }
-        $label = !empty($labels[(string) $key]) ? $labels[(string) $key] : sunnyday_leads_plain_label($key);
-        $answers[] = array('label' => mb_substr($label, 0, 200), 'value' => mb_substr($text, 0, 4000));
+        $label = (isset($fields[$key]) && $fields[$key]['label'] !== '') ? $fields[$key]['label'] : sunnyday_leads_plain_label($key);
+        $answers[] = array('label' => sunnyday_leads_cut($label, 100), 'value' => sunnyday_leads_cut($text, 2000));
         if (count($answers) >= SUNNYDAY_LEADS_MAX_ANSWERS) {
             break;
         }
@@ -221,17 +304,25 @@ function sunnyday_leads_body($entry_id, $form_data, $form)
     if (!$answers) {
         return null;
     }
-    $title = is_object($form) && !empty($form->title) ? (string) $form->title : 'Website form';
-    $body = wp_json_encode(array(
-        'type'        => 'submission',
-        'entryId'     => (string) $entry_id,
-        'formName'    => mb_substr(trim(wp_strip_all_tags($title)), 0, 200),
-        'pageUrl'     => sunnyday_leads_page($entry_id, $form_data),
-        'siteUrl'     => home_url(),
-        'submittedAt' => time(),
-        'answers'     => $answers,
-    ));
-    return is_string($body) && strlen($body) <= SUNNYDAY_LEADS_MAX_BYTES ? $body : null;
+    $title = is_object($form) && !empty($form->title) ? trim(wp_strip_all_tags((string) $form->title)) : '';
+    $title = $title !== '' ? sunnyday_leads_cut($title, 100) : 'Website form';
+    // One site's entry 12 is not another's: the number is tied to this site and to when it was made.
+    $made      = ($row && !empty($row->created_at)) ? (string) $row->created_at : '';
+    $entry_key = sunnyday_leads_cut((string) $entry_id, 40) . '-' . substr(md5(home_url() . '|' . $made), 0, 10);
+    $page      = sunnyday_leads_page($row, $form_data);
+
+    // A very long submission is shortened rather than lost.
+    foreach (array(2000, 600, 150) as $longest) {
+        foreach ($answers as $i => $answer) {
+            $answers[$i]['value'] = sunnyday_leads_cut($answer['value'], $longest);
+        }
+        $body = sunnyday_leads_encode($entry_key, $title, $page, $answers);
+        if (is_string($body) && strlen($body) <= SUNNYDAY_LEADS_MAX_BYTES) {
+            return $body;
+        }
+    }
+    sunnyday_leads_note(array('last_unreadable' => time()));
+    return null;
 }
 
 // ---- Sending -------------------------------------------------------------------
@@ -250,7 +341,7 @@ function sunnyday_leads_send($body)
     $time = (string) time();
     $response = wp_remote_post(sunnyday_leads_endpoint(), array(
         // Short, so a slow moment at SunnyDay never keeps a visitor waiting on the form.
-        'timeout'     => 5,
+        'timeout'     => SUNNYDAY_LEADS_TIMEOUT,
         'redirection' => 0,
         'sslverify'   => true,
         'headers'     => array(
@@ -271,11 +362,14 @@ function sunnyday_leads_send($body)
         return 'sent';
     }
     if ($code === 401) {
-        sunnyday_leads_note(array('last_try' => time(), 'last_result' => 'refused'));
+        // SunnyDay also refuses a message whose time is far off. If this site's clock is wrong, a new key would not help: say so.
+        $theirs = strtotime((string) wp_remote_retrieve_header($response, 'date'));
+        $clock  = $theirs && abs($theirs - time()) > 240;
+        sunnyday_leads_note(array('last_try' => time(), 'last_result' => $clock ? 'clock' : 'refused'));
         return 'refused';
     }
     if ($code === 422) {
-        sunnyday_leads_note(array('last_try' => time(), 'last_result' => 'ok'));
+        sunnyday_leads_note(array('last_try' => time(), 'last_result' => 'ok', 'last_unreadable' => time()));
         return 'dropped';
     }
     sunnyday_leads_note(array('last_try' => time(), 'last_result' => 'unreachable'));
@@ -306,33 +400,56 @@ function sunnyday_leads_save_waiting($queue)
 function sunnyday_leads_keep_for_later($body)
 {
     $queue = sunnyday_leads_waiting();
-    $queue[] = array('body' => $body, 'since' => time());
+    $queue[] = array('body' => $body, 'since' => time(), 'tries' => 0);
     // The newest are kept if far too many pile up. The forms' own entries and notice emails are untouched either way.
     sunnyday_leads_save_waiting(array_slice($queue, -SUNNYDAY_LEADS_MAX_WAITING));
 }
 
-/** Tries everything that is waiting. Stops at the first that cannot go, so SunnyDay is not hammered while it is down. */
+/**
+ * Tries what is waiting, a few at a time, and never while a visitor waits:
+ * only from the site's own timer and from the settings page. Stops at the
+ * first that cannot go, so SunnyDay is not hammered while it is down.
+ */
 function sunnyday_leads_send_waiting()
 {
-    $queue = sunnyday_leads_waiting();
-    if (!$queue) {
-        return;
-    }
-    $still = array();
-    $stopped = false;
-    foreach ($queue as $item) {
-        if (!is_array($item) || empty($item['body']) || empty($item['since']) || time() - (int) $item['since'] > SUNNYDAY_LEADS_GIVE_UP_AFTER) {
+    $gone  = array();
+    $tried = array();
+    $sent  = 0;
+    foreach (sunnyday_leads_waiting() as $item) {
+        if (!is_array($item) || empty($item['body']) || $sent >= SUNNYDAY_LEADS_PER_RUN) {
             continue;
         }
-        if ($stopped) {
-            $still[] = $item;
+        if (empty($item['since']) || time() - (int) $item['since'] > SUNNYDAY_LEADS_GIVE_UP_AFTER) {
             continue;
         }
+        $mark   = md5((string) $item['body']);
         $result = sunnyday_leads_send((string) $item['body']);
-        if ($result === 'later' || $result === 'refused') {
-            $still[] = $item;
-            $stopped = true;
+        $sent++;
+        if ($result === 'sent' || $result === 'dropped') {
+            $gone[$mark] = true;
+            continue;
         }
+        $tried[$mark] = true;
+        break;
+    }
+    // The list is read again before it is saved: a submission that joined it meanwhile is kept, not written over.
+    $still = array();
+    foreach (sunnyday_leads_waiting() as $item) {
+        if (!is_array($item) || empty($item['body']) || empty($item['since'])) {
+            continue;
+        }
+        $mark = md5((string) $item['body']);
+        if (isset($gone[$mark]) || time() - (int) $item['since'] > SUNNYDAY_LEADS_GIVE_UP_AFTER) {
+            continue;
+        }
+        if (isset($tried[$mark])) {
+            $item['tries'] = (isset($item['tries']) ? (int) $item['tries'] : 0) + 1;
+            // One that will not go after many tries must not hold up the rest for a day.
+            if ($item['tries'] >= SUNNYDAY_LEADS_MAX_TRIES) {
+                continue;
+            }
+        }
+        $still[] = $item;
     }
     sunnyday_leads_save_waiting($still);
 }
@@ -352,6 +469,8 @@ register_deactivation_hook(__FILE__, 'sunnyday_leads_deactivate');
 function sunnyday_leads_deactivate()
 {
     wp_clear_scheduled_hook(SUNNYDAY_LEADS_RETRY_HOOK);
+    // Nothing a visitor typed is left behind by a switched-off add-on.
+    delete_option(SUNNYDAY_LEADS_OPTION_QUEUE);
 }
 
 // ---- The one settings page (in the site's admin only) --------------------------
@@ -375,13 +494,15 @@ function sunnyday_leads_handle_post()
         if ($key === '') {
             return array('good' => false, 'text' => 'Paste the key from SunnyDay first.');
         }
-        update_option(SUNNYDAY_LEADS_OPTION_KEY, $key, false);
-        if (sunnyday_leads_key_parts() === null) {
-            delete_option(SUNNYDAY_LEADS_OPTION_KEY);
-            return array('good' => false, 'text' => 'That does not look like a SunnyDay key. Copy it again from Settings in SunnyDay and paste the whole of it.');
+        // Checked before it is saved, so a slip of the paste never replaces a key that works.
+        if (sunnyday_leads_split_key($key) === null) {
+            return array('good' => false, 'text' => 'That does not look like a SunnyDay key. Copy it again from Settings in SunnyDay and paste the whole of it. The key saved before is unchanged.');
         }
+        update_option(SUNNYDAY_LEADS_OPTION_KEY, $key, false);
     } elseif ($action === 'forget') {
         delete_option(SUNNYDAY_LEADS_OPTION_KEY);
+        delete_option(SUNNYDAY_LEADS_OPTION_QUEUE);
+        wp_clear_scheduled_hook(SUNNYDAY_LEADS_RETRY_HOOK);
         sunnyday_leads_note(array('last_result' => ''));
         return array('good' => true, 'text' => 'The key has been removed. Nothing is being sent to SunnyDay.');
     } elseif ($action !== 'check') {
@@ -391,6 +512,10 @@ function sunnyday_leads_handle_post()
     if ($result === 'sent') {
         sunnyday_leads_send_waiting();
         return array('good' => true, 'text' => 'Connected. SunnyDay accepted the key.');
+    }
+    $status = sunnyday_leads_status();
+    if ($result === 'refused' && isset($status['last_result']) && $status['last_result'] === 'clock') {
+        return array('good' => false, 'text' => 'SunnyDay turned the message away because this website\'s clock is wrong by several minutes. Ask your web host to correct the server\'s time. A new key will not help.');
     }
     if ($result === 'refused') {
         return array('good' => false, 'text' => 'SunnyDay did not accept this key. Make a new key in SunnyDay, under Settings, and paste it here.');
@@ -437,6 +562,8 @@ function sunnyday_leads_page_html()
                         <strong>Connected.</strong>
                     <?php elseif ($result === 'refused') : ?>
                         <strong>Not connected.</strong> SunnyDay did not accept the key. Make a new key in SunnyDay and paste it below.
+                    <?php elseif ($result === 'clock') : ?>
+                        <strong>Not connected.</strong> This website's clock is wrong by several minutes, so SunnyDay turns its messages away. Ask your web host to correct the server's time.
                     <?php elseif ($result === 'unreachable') : ?>
                         <strong>Not reaching SunnyDay just now.</strong> Submissions are being kept and tried again.
                     <?php else : ?>
@@ -451,7 +578,13 @@ function sunnyday_leads_page_html()
             <?php if ($waiting > 0) : ?>
             <tr>
                 <th scope="row">Waiting to be sent</th>
-                <td><?php echo esc_html((string) $waiting); ?> (tried again every few minutes, for up to a day)</td>
+                <td><?php echo esc_html((string) $waiting); ?> (tried again when the site is next busy, and each time you press "Check the connection", for up to a day)</td>
+            </tr>
+            <?php endif; ?>
+            <?php if (!empty($status['last_unreadable'])) : ?>
+            <tr>
+                <th scope="row">Could not be sent</th>
+                <td>A submission on <?php echo esc_html(sunnyday_leads_when($status['last_unreadable'])); ?> was too large or unusual for SunnyDay to take. It is still in Fluent Forms, and its notice email was sent as usual.</td>
             </tr>
             <?php endif; ?>
         </table>

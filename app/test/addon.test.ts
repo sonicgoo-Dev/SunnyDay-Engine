@@ -44,9 +44,15 @@ describe('the SunnyDay add-on for WordPress', () => {
     expect(main).not.toMatch(/fluentform_submission_inserted|before_insert_submission|fluentform\/validation|fluentform\/rendering/)
   })
 
-  it('never lets a fault of its own reach the visitor or the form', () => {
+  it('never lets a fault of its own reach the visitor or the form, and never keeps a visitor waiting', () => {
     const handler = main.slice(main.indexOf('function sunnyday_leads_on_submission'), main.indexOf('function sunnyday_leads_flatten'))
     expect(handler).toMatch(/try \{[\s\S]+\} catch \(\\Throwable \$e\) \{\s*\}/)
+    // One short try in the visitor's request. The waiting list is never worked through there.
+    expect(handler.match(/sunnyday_leads_send\(/g)).toHaveLength(1)
+    expect(handler).not.toMatch(/sunnyday_leads_send_waiting/)
+    expect(handler).toMatch(/SUNNYDAY_LEADS_BACK_OFF/)
+    expect(main).toMatch(/const SUNNYDAY_LEADS_TIMEOUT\s*= 3;/)
+    expect(main).toMatch(/'timeout'\s*=> SUNNYDAY_LEADS_TIMEOUT/)
     expect(main).not.toMatch(/wp_die|wp_send_json|exit\(|die\(|throw new|wp_redirect/)
   })
 
@@ -72,6 +78,9 @@ describe('the SunnyDay add-on for WordPress', () => {
     }
     // Reading Fluent Forms' own record of a submission is a look-up, nothing more.
     expect(main.match(/wpFluent\(\)/g)).toHaveLength(1)
+    // The form's fields are asked for the way Fluent Forms itself asks, so its remembered copy is never replaced by a narrower one.
+    expect(main).toMatch(/call_user_func\(array\(\$parser, 'getEntryInputs'\), \$form, array\('admin_label', 'raw'\)\)/)
+    expect(main).not.toMatch(/getShortCodeInputs|method_exists/)
     expect(main).toMatch(/wpFluent\(\)->table\('fluentform_submissions'\)->find\(/)
   })
 

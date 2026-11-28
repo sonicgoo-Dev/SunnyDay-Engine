@@ -79,6 +79,9 @@ describe('server functions', () => {
     // Everything it stores goes through acceptSubmission, which refuses whatever the key did not sign.
     expect(door.match(/acceptSubmission\(/g)).toHaveLength(1)
     expect(door).not.toMatch(/console\.|getDb\(\)\.(insert|update|delete|select|execute)|inWorkspace|signedIn/)
+    // What cannot be proven is turned away before the message is read or the database is asked.
+    expect(door.indexOf('couldBeProven(top)')).toBeLessThan(door.indexOf('bodyOf(request)'))
+    expect(door.indexOf('bodyOf(request)')).toBeLessThan(door.indexOf('acceptSubmission('))
   })
 
   it('the add-on key reaches a screen from one place only, and only straight after it is made', () => {
