@@ -41,7 +41,8 @@ services:
       - key: CONNECTION_KEY
         sync: false
 
-  # Works through the job list (Build 2: reading connected mailboxes).
+  # Works through the job list (Build 2: reading connected mailboxes; Build 4:
+  # List Builder; Build 5: lead capture's looks and website forms).
   # Exactly one instance. It holds the same CONNECTION_KEY as the app.
   - type: worker
     name: sunnyday-worker
@@ -66,4 +67,7 @@ services:
         sync: false
       # Build 4: lets List Builder ask Claude. The worker only, never the app.
       - key: ANTHROPIC_API_KEY
+        sync: false
+      # Build 5: "on" lets the Lead Spotter look at new mail. Typed in by hand, on Eric's go-ahead.
+      - key: LEAD_CAPTURE
         sync: false

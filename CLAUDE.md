@@ -78,6 +78,7 @@ app/      the screens and sign-in (TanStack Start)
 worker/   the background worker: works through the job list, a fair turn per workspace
 agents/   one folder per AI agent (later builds)
 voice/    how each agent sounds (later builds; never committed with client text)
+wordpress/ the SunnyDay add-on for an agent's WordPress site (Build 5; PHP, shares no code with the rest)
 docs/     briefs/, plans/, help/ (the pages the in-app Guide reads)
 ```
 
@@ -204,6 +205,57 @@ State the server keeps (database pool, ready flag) hangs off one
   stays; `list_mail.sorted` keeps the second sort from counting mail
   twice. Learned Nov 18, 2026: the first real run read at Google's limit,
   was refused, and the year went on with only the newest part of her mail.
+
+## Lead capture (Build 5)
+
+- **Where it lives**: `shared/src/leads/` (`rules.ts` browser-safe,
+  `known.ts` who is already known, `capture.ts` making the lead,
+  `spot.ts` the Lead Spotter, `site.ts` the website door and its key,
+  `notice.ts` a form's notice email, `answers.ts` Open and "Not a lead"),
+  `app/src/leads/`, and the WordPress add-on in `wordpress/sunnyday-leads/`.
+- **Three doors, one lead.** Email (both mailboxes), the add-on, and a
+  form's notice email all ask `whoIsKnown` and all make the lead through
+  `captureLead`. Known means: in Contacts, or holding a waiting List
+  Builder card (no alert; the card stays), or on the lesson list.
+- **Only `capture.ts` makes a contact here**, through `addContactIn`, at
+  the stage New, with the source written at that moment (rule 6). A test
+  holds this.
+- **Only mail arriving from switch-on is looked at**, never further
+  back. The worker's `LEAD_CAPTURE=on` (set by hand in Render) turns the
+  Spotter on; the moment is kept per workspace (`lead_capture_since`).
+  Each message is handed over once (`mail_message.lead_seen`).
+- **The Lead Spotter** uses the cheap model through `withAiBudget`.
+  Mailings, machines and her own addresses never reach it. Everything it
+  returns is held to the words of the message (`holdToTheMessage`). Not
+  sure is shown, marked "Not sure". At the limit, looks pause and say so.
+- **Nothing is sent and no reply is drafted** (that is Build 8). Mail is
+  read, never changed. Mail text is read for the AI and never kept.
+- **"Not a lead" never deletes** (Eric, Nov 28, 2026). It moves the
+  person to the closed stage "Not a lead" and keeps the sender's address
+  as the lesson (`ws.lead_lesson`, her workspace only). Moving them back
+  takes the lesson away. Delete for good is Build 22.
+- **The website door** (`/api/forms/fluent`) answers without a sign-in
+  (Eric, Nov 28, 2026) and proves itself with the site's private key: the
+  workspace, the time and a signature of the message. It is on the short
+  list in `app/test/guard.test.ts`. The submission is stored inside the
+  wall; the job holds its id only.
+- **The add-on key** is the written exception to rule 7: shown once,
+  replaceable from Settings, never shown again or logged. Stored sealed
+  with `CONNECTION_KEY`. Only the agent makes or removes it.
+- **The add-on works on the server only**, after Fluent Forms has saved
+  a submission, and puts nothing into any page. Her form pages are
+  cached by Cloudways' Varnish: it must never depend on anything that
+  expires inside a cached page. `app/test/addon.test.ts` holds it to
+  that and to "only sends"; `shared/test/addon.test.ts` runs its real
+  code (needs PHP on this Mac) against SunnyDay's door.
+- **A notice email** is recognised by who sent it (the site's domain or
+  one of her own addresses) and its subject. Built on made-up notices;
+  the exact wording of a real one is still to be confirmed with Eric.
+- **Times**: the add-on within a minute; email and notice-email leads
+  about 6 minutes (mail is read every 5).
+- **Tables** (`ws`, behind the wall): `site_connection`,
+  `form_submission`, `lead_alert`, `lead_check`, `lead_lesson`; and
+  `mail_message.bulk` and `lead_seen`.
 
 ## Screens
 

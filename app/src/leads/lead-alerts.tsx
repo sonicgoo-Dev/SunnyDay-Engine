@@ -53,14 +53,13 @@ function Alert({ alert, canChange }: { alert: AlertView; canChange: boolean }) {
   }
 
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-primary bg-card p-5">
+    <article className="flex flex-col gap-3 rounded-xl border border-primary bg-card p-4">
       <div className="flex flex-col gap-1">
         <p className="text-sm font-semibold text-primary">
-          New lead
+          New lead · {alert.kindName}
           {alert.unsure && <span className="font-normal text-muted-foreground"> · Not sure</span>}
         </p>
         <h2 className="text-lg font-medium break-words">{alert.name}</h2>
-        <p className="text-sm font-semibold">{alert.kindName}</p>
         {alert.line && <p className="text-base break-words">{alert.line}</p>}
         <p className="text-sm break-words text-muted-foreground">{alert.source}</p>
       </div>
