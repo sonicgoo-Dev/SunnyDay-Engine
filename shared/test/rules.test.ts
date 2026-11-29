@@ -1,6 +1,6 @@
 // The stage rules and names, as plain logic (no database).
 import { describe, expect, it } from 'vitest'
-import { BUYER_STAGES, CLOSED_STAGES, FOUND_BY, SELLER_STAGES, clientName, isBackward, mayMove, stagesFor, tabFor } from '../src/contacts/rules.js'
+import { BUYER_STAGES, CLOSED_STAGES, FOUND_BY, SELLER_STAGES, clientName, isBackward, mayMove, stagesFor, tabFor, wayLabelName } from '../src/contacts/rules.js'
 
 describe('stages', () => {
   it('are the master plan\'s, in its order', () => {
@@ -76,5 +76,19 @@ describe('the name a client may see', () => {
 describe('how they found her', () => {
   it('is the approved list, with Don\'t remember as an honest answer', () => {
     expect(FOUND_BY.map((f) => f.label)).toEqual(['Referral', 'Past client', 'Friend or family', 'Your website', 'Open house', 'Sign call', 'Online listing site', 'Other', "Don't remember"])
+  })
+})
+
+describe('the label beside a phone number or an email address', () => {
+  it('a phone keeps its plain label', () => {
+    expect(['mobile', 'home', 'work', 'other'].map((l) => wayLabelName('phone', l))).toEqual(['Mobile', 'Home', 'Work', 'Other'])
+  })
+
+  it('an email address is never called "Other" (Eric, Nov 28, 2026): it says Email, and a home one says Personal', () => {
+    expect(wayLabelName('email', 'other')).toBe('Email')
+    expect(wayLabelName('email', 'home')).toBe('Personal')
+    expect(wayLabelName('email', 'work')).toBe('Work')
+    // "Mobile" means nothing for an address: an old one saved that way reads as plain Email.
+    expect(wayLabelName('email', 'mobile')).toBe('Email')
   })
 })
