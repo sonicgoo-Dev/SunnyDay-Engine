@@ -19,6 +19,8 @@ export const NO_ADVICE = 'I can’t give legal, tax, lending or pricing advice. 
 export const GUIDE_OFF = 'The SunnyDay Guide is not switched on yet.'
 export const GUIDE_RESTING = 'The SunnyDay Guide has answered as many questions as it can this month. It starts again on the 1st.'
 export const GUIDE_TROUBLE = 'The SunnyDay Guide could not answer just now. Please try again.'
+/** The one opening the Guide's job gives it word for word, kept for a question about her own data ("Where is the Parker contact?"). */
+export const SEARCH_OPENING = 'I can show you how to search.'
 
 /** What the Guide said, in kind. "off", "resting" and "trouble" are the app speaking, when the AI was never asked or did not answer. */
 export const GUIDE_SAID = ['answer', 'no_answer', 'not_available', 'advice', 'off', 'resting', 'trouble'] as const
@@ -110,6 +112,35 @@ export const boldIn = (line: string): string[] => [...line.matchAll(/\*\*([^*]+)
 export const namesOn = (page: HelpPage): Set<string> => new Set(boldIn(plain(page.text).replace(/\s+/g, ' ')))
 
 /**
+ * The names an answer puts in bold that the page it cites (and that page's
+ * screen page) does not. Any at all, and the answer does not stand. Also
+ * printed by npm run guide:try, so a held-back answer says why.
+ */
+export function namesNotOnThePage(raw: Pick<GuideRaw, 'intro' | 'steps' | 'page'>, pages: HelpPage[]): string[] {
+  const page = pages.find((p) => p.path === raw.page)
+  const named = [raw.intro, ...raw.steps].map(tidy).flatMap(boldIn).map(plain)
+  if (!page) return named
+  const screenPage = pages.find((p) => p.kind === 'screen' && p.screen !== null && p.screen === page.screen)
+  const allowed = new Set([...namesOn(page), ...(screenPage ? namesOn(screenPage) : [])])
+  return named.filter((name) => !allowed.has(name))
+}
+
+/**
+ * The one question the app answers itself, without the AI: "What is this?"
+ * (or "What can I do here?") asked on a screen with nothing built. The
+ * index lists that screen as having no help yet, so the answer is always
+ * "That isn't available yet". Any other question, and any built screen,
+ * gets null and goes to the help pages as usual.
+ */
+export function answerWithoutAsking(question: string, screen: GuideScreen | null, pages: HelpPage[]): GuideAnswer | null {
+  if (!screen || builtScreens(pages).includes(screen)) return null
+  const q = plain(question).toLowerCase().replace(/'/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const here = `(this|here|this screen|this page|the ${screen.toLowerCase()} screen|the ${screen.toLowerCase()} page|${screen.toLowerCase()})`
+  const about = [new RegExp(`^(what is|whats) ${here}( for)?$`), new RegExp(`^what (can|do|should) i do (here|on ${here}|with ${here})$`), new RegExp(`^what does ${here} do$`), new RegExp(`^what is ${here} (screen|page)( for)?$`)]
+  return about.some((r) => r.test(q)) ? fixedAnswer('not_available') : null
+}
+
+/**
  * The check. The two fixed sentences and the advice sentence are the app's
  * own words. An answer in steps stands only when:
  *  - it names a help page that exists, and not the index (the index lists
@@ -132,10 +163,8 @@ export function holdToTheHelp(raw: GuideRaw, pages: HelpPage[]): GuideAnswer {
   if (!page || page.kind === 'index' || steps.length === 0) return fixedAnswer('no_answer')
   // A stray, unclosed "**" would show as two asterisks.
   if ([intro, ...steps].some((l) => (l.match(/\*\*/g)?.length ?? 0) % 2 === 1)) return fixedAnswer('no_answer')
-  const screenPage = pages.find((p) => p.kind === 'screen' && p.screen !== null && p.screen === page.screen)
-  const allowed = new Set([...namesOn(page), ...(screenPage ? namesOn(screenPage) : [])])
-  const named = [intro, ...steps].flatMap(boldIn).map(plain)
-  if (named.length === 0 || named.some((name) => !allowed.has(name))) return fixedAnswer('no_answer')
+  const named = [intro, ...steps].flatMap(boldIn)
+  if (named.length === 0 || namesNotOnThePage(raw, pages).length > 0) return fixedAnswer('no_answer')
   // "Take me there" goes by the help page's own header, never by what the AI said the screen was.
   return { said: 'answer', intro, steps, page: { path: page.path, title: page.title }, goTo: page.screen && builtScreens(pages).includes(page.screen) ? page.screen : null }
 }

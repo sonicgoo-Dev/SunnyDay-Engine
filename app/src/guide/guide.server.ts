@@ -10,7 +10,7 @@
 // Nothing here is kept or logged but what she chose to send. The
 // conversation lives in her open panel and nowhere else.
 import { GuideFault, GuideRestingError, claudeGuide, saveGuideQuestion, withGuideAllowance, type GuideAsker } from '@sunnyday/shared'
-import { fixedAnswer, holdToTheHelp, whereIs, type AskInput, type GuideAnswer, type SendInput } from '@sunnyday/shared/rules'
+import { answerWithoutAsking, fixedAnswer, holdToTheHelp, whereIs, type AskInput, type GuideAnswer, type SendInput } from '@sunnyday/shared/rules'
 import type { Me } from '@/auth/auth.server'
 import { getDb, getSettings } from '@/server/db.server'
 import type { Sent } from './guide.schema'
@@ -38,9 +38,12 @@ export const setGuideAsker = (a: GuideAsker | null | undefined) => {
 export async function ask(me: Pick<Me, 'workspaceId'>, input: AskInput): Promise<GuideAnswer> {
   const ai = asker()
   if (!ai) return fixedAnswer('off')
+  const where = whereIs(input.address)
+  // "What is this?" on a screen with nothing built: the app says "That isn't available yet" itself. Nothing is asked or spent.
+  const known = answerWithoutAsking(input.question, where.screen, HELP_PAGES)
+  if (known) return known
   if (asking.has(me.workspaceId)) return fixedAnswer('trouble')
   asking.add(me.workspaceId)
-  const where = whereIs(input.address)
   try {
     const raw = await withGuideAllowance(getDb(), me.workspaceId, () => ai({ question: input.question, screen: where.screen, place: where.place, job: GUIDE_JOB, pages: HELP_PAGES }))
     return holdToTheHelp(raw, HELP_PAGES)

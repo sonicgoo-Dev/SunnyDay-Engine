@@ -101,7 +101,7 @@ describe('the help folder is packed into the app', () => {
     expect(GUIDE_JOB).toContain('You are the SunnyDay Guide.')
     expect(GUIDE_JOB).toContain('Examples of good and bad replies')
     expect(GUIDE_JOB).toMatch(/You never act/)
-    expect(GUIDE_JOB).toMatch(/cannot see her contacts, leads, mail, notes/)
+    expect(GUIDE_JOB).toMatch(/cannot see the contacts, leads, mail, notes/)
     expect(GUIDE_JOB).toMatch(/legal, tax, lending or pricing advice/)
   })
 })
@@ -178,6 +178,19 @@ describe('asking', () => {
     // And once answered, she can ask again.
     guide.setGuideAsker(pretend(searchSteps))
     expect((await guide.ask(agent.me, { question: 'How do I search?', address: '/contacts' })).said).toBe('answer')
+  })
+
+  it('"What is this?" on a screen with nothing built is "That isn\'t available yet", and the AI is not asked', async () => {
+    handed.length = 0
+    guide.setGuideAsker(async (input) => {
+      handed.push(input)
+      return { result: { said: 'no_answer', intro: '', steps: [], page: null, screen: null }, costDollars: 0.004 }
+    })
+    for (const address of ['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents']) expect((await guide.ask(agent.me, { question: 'What is this?', address })).said, address).toBe('not_available')
+    expect(handed).toHaveLength(0)
+    // A how-to asked from the same screen still goes to the help pages.
+    await guide.ask(agent.me, { question: 'How do I search?', address: '/' })
+    expect(handed).toHaveLength(1)
   })
 
   it('"Take me there" is the help page\'s own screen, whatever screen the AI named', async () => {

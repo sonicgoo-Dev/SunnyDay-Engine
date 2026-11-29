@@ -20,7 +20,7 @@ which tab a person is on. You move it yourself, from the person's page.
 1. Tap **Menu** at the top right, then **Contacts**.
 2. Tap the person's name.
 3. Near the top of their page, tap the box under **Buyer stage** or **Seller stage**.
-4. Choose the new stage.
+4. Choose the new stage, such as **Under contract** or **Closed**.
 
 It is saved at once.
 
@@ -50,18 +50,18 @@ stage it had comes back.
 
 ### What are the buyer stages?
 
-New, Written to, Talking, Pre-approved, Touring, Offer out, Under
-contract, Closed, Past client.
+**New**, **Written to**, **Talking**, **Pre-approved**, **Touring**,
+**Offer out**, **Under contract**, **Closed**, **Past client**.
 
 ### What are the seller stages?
 
-New, Written to, Talking, Listing appointment, Signed, Listed, Under
-contract, Closed, Past client.
+**New**, **Written to**, **Talking**, **Listing appointment**,
+**Signed**, **Listed**, **Under contract**, **Closed**, **Past client**.
 
 ### What are the closed stages?
 
-Not now, Not a lead, Gone quiet, and Lost. They are at the end of both
-lists. Someone is folded away under **Not active** at the bottom of the
+**Not now**, **Not a lead**, **Gone quiet** and **Lost**. They are at
+the end of both lists. Someone is folded away under **Not active** at the bottom of the
 **Leads** tab once every side they have is at a closed stage. A person
 closed as a buyer but still open as a seller stays where they are.
 

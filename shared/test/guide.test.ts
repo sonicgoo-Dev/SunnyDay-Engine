@@ -10,7 +10,9 @@ import { AiPausedError, GUIDE_ALLOWANCE_CENTS, GuideRestingError, aiBudget, guid
 import { guideQuestion, workspace } from '../src/db/schema/index.js'
 import { inWorkspace } from '../src/db/workspace.js'
 import { QUESTIONS_A_DAY, saveGuideQuestion, supportQuestions } from '../src/guide/questions.js'
-import { GUIDE_SCREENS, NOT_AVAILABLE, NO_ADVICE, NO_ANSWER, askInput, boldIn, builtScreens, holdToTheHelp, namesOn, readHelpPage, sendInput, whereIs, type GuideRaw, type HelpPage } from '../src/guide/rules.js'
+import { BUYER_STAGES, CLOSED_STAGES, SELLER_STAGES } from '../src/contacts/rules.js'
+import { GUIDE_SCREENS, NOT_AVAILABLE, NO_ADVICE, NO_ANSWER, SEARCH_OPENING, answerWithoutAsking, askInput, boldIn, builtScreens, holdToTheHelp, namesNotOnThePage, namesOn, readHelpPage, sendInput, whereIs, type GuideRaw, type HelpPage } from '../src/guide/rules.js'
+import { TRY_SET, looksWrong } from '../src/guide/try-set.js'
 import { openTestDb } from './db.js'
 
 const HELP = fileURLToPath(new URL('../../docs/help', import.meta.url))
@@ -129,6 +131,108 @@ describe('the check on every answer', () => {
   it('reads the bold names out of a line', () => {
     expect(boldIn('Tap **Menu**, then **Contacts**.')).toEqual(['Menu', 'Contacts'])
     expect(boldIn('No buttons here.')).toEqual([])
+  })
+})
+
+describe('moving a stage, one of the most common questions', () => {
+  const stage = (steps: string[]): GuideRaw => ({ said: 'answer', intro: '', steps, page: 'tasks/move-a-stage.md', screen: 'Contacts' })
+  const page = pages.find((p) => p.path === 'tasks/move-a-stage.md')!
+
+  it('every stage the app has is a name the Move a stage page puts in bold, so an answer may name the stage to choose', () => {
+    for (const name of [...BUYER_STAGES, ...SELLER_STAGES, ...CLOSED_STAGES]) expect(namesOn(page), name).toContain(name)
+  })
+
+  it('"Choose **Under contract**" stands, and so do closing someone and moving back', () => {
+    expect(holdToTheHelp(stage(['Tap **Menu**, then **Contacts**, then the person\'s name.', 'Tap the box under **Buyer stage** or **Seller stage**.', 'Choose **Under contract**.']), pages).said).toBe('answer')
+    expect(holdToTheHelp(stage(['Tap the box under **Buyer stage**.', 'Choose **Closed**.']), pages).said).toBe('answer')
+    expect(holdToTheHelp(stage(['Tap the box under **Seller stage**.', 'Choose the earlier stage, such as **Talking**.', 'Tap **Yes, move back**.']), pages).said).toBe('answer')
+    expect(holdToTheHelp(stage(['Tap **Also selling?** or **Also buying?**', 'Tick **Buying**, **Selling** or both.', 'Tap **Save**.']), pages).said).toBe('answer')
+  })
+
+  it('a stage SunnyDay does not have is still a guess', () => {
+    for (const made of ['In escrow', 'Pending', 'Sold', 'under contract']) {
+      const raw = stage(['Tap the box under **Buyer stage**.', `Choose **${made}**.`])
+      expect(holdToTheHelp(raw, pages).said, made).toBe('no_answer')
+      expect(namesNotOnThePage(raw, pages)).toEqual([made])
+    }
+    expect(namesNotOnThePage(stage(['Choose **Under contract**.']), pages)).toEqual([])
+  })
+})
+
+describe('a screen with nothing built', () => {
+  const unbuilt = GUIDE_SCREENS.filter((s) => !builtScreens(pages).includes(s))
+
+  it('"What is this?" there is "That isn\'t available yet", said by the app itself, on every screen the index lists as having no help yet', () => {
+    expect(unbuilt).toEqual(['Today', 'Approvals', 'Deals', 'Notes', 'Money', 'Website', 'Agents'])
+    for (const screen of unbuilt) {
+      for (const q of ['What is this?', 'what is this', 'What’s this?', "what's this screen", 'What is this page for?', 'What can I do here?', 'what do I do here', 'What does this screen do?', `What is the ${screen} screen?`, `what is ${screen} for`]) {
+        expect(answerWithoutAsking(q, screen, pages), `${screen}: ${q}`).toMatchObject({ said: 'not_available', intro: NOT_AVAILABLE, steps: [], goTo: null })
+      }
+    }
+  })
+
+  it('any other question there still goes to the help pages, and a built screen is never cut short', () => {
+    for (const q of ['How do I add a contact?', 'What is this button for?', 'Where do I connect my Gmail?', 'What is a stage?']) expect(answerWithoutAsking(q, 'Today', pages), q).toBeNull()
+    for (const screen of ['Contacts', 'Settings', null] as const) expect(answerWithoutAsking('What is this?', screen, pages)).toBeNull()
+  })
+})
+
+describe('the Guide\'s job, as it is written down', () => {
+  const told = ['job.md', 'examples.md'].map((f) => readFileSync(fileURLToPath(new URL(`../../agents/guide/${f}`, import.meta.url)), 'utf8')).join('\n')
+
+  it('never calls anyone him or her, so the Guide does not pick up the habit', () => {
+    // The words appear only inside quotation marks: in the rule that names them, and in the bad examples.
+    expect(told.replace(/"[^"\n]*"/g, '""')).not.toMatch(/\b(he|she|him|her|his|hers|herself|himself)\b/i)
+    expect(told).toMatch(/their page/)
+  })
+
+  it('keeps the search opening for questions about a person\'s own data, and says so', () => {
+    expect(told).toContain(SEARCH_OPENING)
+    expect(told).toMatch(/dog/)
+  })
+})
+
+describe('the try list (npm run guide:try)', () => {
+  const asked = (q: string, at?: string) => TRY_SET.find((t) => t.ask === q && (at === undefined || t.at === at))
+
+  it('holds the five cases Eric found, with the right reply for each', () => {
+    expect(asked('How do I move them to under contract?')).toMatchObject({ said: 'answer', page: 'tasks/move-a-stage.md', bold: ['Under contract'] })
+    expect(asked('What is this?', '/')).toMatchObject({ said: 'not_available' })
+    expect(asked('How do I find someone by their dog’s name?')).toMatchObject({ said: 'answer', page: 'tasks/search.md', search: false })
+    expect(asked('Send Dana a text that I am running late')).toMatchObject({ said: 'answer', page: 'tasks/call-text-email.md' })
+    expect(asked('Where is the Parker contact?')).toMatchObject({ said: 'answer', search: true })
+  })
+
+  it('asks about stages in other words, and "What is this?" on every unbuilt screen', () => {
+    for (const q of ['How do I mark someone as closed?', 'How do I move a lead back a stage?', 'Can a person be a buyer and a seller?']) expect(asked(q), q).toMatchObject({ said: 'answer', page: 'tasks/move-a-stage.md' })
+    for (const at of ['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents']) expect(asked('What is this?', at), at).toMatchObject({ said: 'not_available' })
+  })
+
+  it('every page and button name it expects is real', () => {
+    for (const t of TRY_SET) {
+      if (!t.page) continue
+      const page = pages.find((p) => p.path === t.page)
+      expect(page, t.page).toBeDefined()
+      for (const name of [...(t.bold ?? []), ...(t.boldAny ?? [])]) expect(namesOn(page!), `${t.ask}: ${name}`).toContain(name)
+    }
+  })
+
+  it('a reply is marked wrong for the wrong kind, the wrong page, a missing button, him or her, or the search opening out of place', () => {
+    const dog = asked('How do I find someone by their dog’s name?')!
+    const good = holdToTheHelp(answer({ intro: 'Search finds a person by any detail.' }), pages)
+    expect(looksWrong(dog, good)).toEqual([])
+    expect(looksWrong(dog, { ...good, intro: SEARCH_OPENING })).toHaveLength(1)
+    expect(looksWrong(dog, { ...good, steps: [...good.steps, 'Open her page.'] })).toHaveLength(1)
+    expect(looksWrong(dog, { ...good, steps: [...good.steps, 'Tap his name.'] })).toHaveLength(1)
+    expect(looksWrong(dog, holdToTheHelp({ ...answer(), said: 'no_answer' }, pages))).toHaveLength(1)
+    expect(looksWrong(dog, { ...good, page: { path: 'tasks/add-a-contact.md', title: 'x' } })).toHaveLength(1)
+    const parker = asked('Where is the Parker contact?')!
+    expect(looksWrong(parker, { ...good, intro: SEARCH_OPENING })).toEqual([])
+    expect(looksWrong(parker, good)).toHaveLength(1)
+    const contract = asked('How do I move them to under contract?')!
+    expect(looksWrong(contract, { ...good, page: { path: 'tasks/move-a-stage.md', title: 'Move a stage' } })).toHaveLength(1)
+    const dana = asked('Send Dana a text that I am running late')!
+    expect(looksWrong(dana, { ...good, page: { path: 'tasks/call-text-email.md', title: 'x' }, intro: 'I sent it.', steps: ['Tap **Text**.'] }).length).toBeGreaterThan(0)
   })
 })
 

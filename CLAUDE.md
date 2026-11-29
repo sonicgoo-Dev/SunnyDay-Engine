@@ -317,6 +317,19 @@ State the server keeps (database pool, ready flag) hangs off one
   code; they rest on `agents/guide/job.md` and on reading real answers.
   That sentence, "That isn't available yet" and the no-advice sentence
   are the app's own words, never the AI's.
+- **A name the Guide may say must be bold on the help page.** That
+  includes a choice inside a box: every stage name is bold on
+  `tasks/move-a-stage.md`, and a test holds the page to the app's own
+  list of stages. Learned Nov 28, 2026: "Choose **Under contract**" was
+  a right answer the check threw out, because the page had the stage
+  names in plain text.
+- **"What is this?" on a screen with nothing built** is answered by the
+  app itself (`answerWithoutAsking`): "That isn't available yet", with
+  no AI call. Every other question goes to the help pages.
+- **The Guide never says him or her** about a contact, and opens with
+  "I can show you how to search." only when asked to find her own data.
+  These two rest on `agents/guide/job.md`; `npm run guide:try` marks a
+  reply that breaks either (`shared/src/guide/try-set.ts`).
 - **It never acts.** "Take me there" opens the screen named in the help
   page's own header, only if that screen has a screen page, and taps
   nothing. One question at a time per workspace.
