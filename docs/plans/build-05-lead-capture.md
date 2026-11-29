@@ -535,3 +535,13 @@ people who came in as a lead from a website form, one workspace at a
 time behind the wall. Without `--yes` it only counts. It prints numbers
 and the test names it was given. `shared/test/test-leads.test.ts` holds
 it to that.
+
+A fresh reviewer read it. Changed, each with a test: removing needs
+`--workspace` and the number the count gave (one tester's "Test Buyer"
+must never go with another's); a lead made from an email who later
+filled in a form is not a website lead and is left; a test lead since
+linked to a List Builder card or a household is left alone.
+
+Known and left: a test form sent under an address already in Contacts,
+or holding a waiting card, made no lead, so its alert and answers are
+not found by this (none of the six were sent that way).

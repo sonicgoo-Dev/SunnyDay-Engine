@@ -4,10 +4,10 @@
 // name, and only a name that starts with "Test".
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { addContact, listContacts } from '../src/contacts/store.js'
-import { contactWay, formSubmission, leadAlert, storyEvent, workspace } from '../src/db/schema/index.js'
+import { addContact, getContact, listContacts } from '../src/contacts/store.js'
+import { contactWay, formSubmission, leadAlert, leadLesson, listPerson, listRun, storyEvent, workspace } from '../src/db/schema/index.js'
 import { inWorkspace } from '../src/db/workspace.js'
-import { submissionRow, takeInSubmission } from '../src/leads/capture.js'
+import { captureLead, submissionRow, takeInSubmission } from '../src/leads/capture.js'
 import { removeTestLeads } from '../src/scripts/test-leads.js'
 import { openTestDb } from './db.js'
 
@@ -65,6 +65,31 @@ describe('removing the test leads', () => {
     expect(await names(a)).toEqual(['Dana Rivers', 'Test Buyer'])
     expect(await names(b)).toEqual(['Test Both'])
     expect((await inWorkspace(db, a, (tx) => tx.select().from(formSubmission).where(eq(formSubmission.personEmail, 'dana@example.com')))).length).toBe(1)
+  })
+
+  it('never touches a "Test" person she added herself who later filled in a form, or a lead from an email with a form later', async () => {
+    // She added "Test Buyer" by hand above; now that person fills in a form: it joins their page.
+    expect(await form(a, 'Test Buyer', 'real.person@example.com')).toBe('joined')
+    expect(await removeTestLeads(db, a, ['Test Buyer'], true)).toMatchObject({ people: 0, removed: false })
+    // A lead made from an email, who then fills in a form.
+    const { contactId } = await inWorkspace(db, a, (tx) => captureLead(tx, a, { name: 'Test Mailer', email: 'test.mailer@example.com', phone: null, kind: 'buyer', line: '', door: 'email', source: 'Email', unsure: false, foundBy: 'unknown' }))
+    expect(await form(a, 'Test Mailer', 'test.mailer@example.com')).toBe('joined')
+    expect(await removeTestLeads(db, a, ['Test Mailer'], true)).toMatchObject({ people: 0, notFound: ['Test Mailer'], removed: false })
+    expect((await getContact(db, a, contactId))?.fullName).toBe('Test Mailer')
+  })
+
+  it('leaves alone a test lead since linked to a List Builder card, and takes the lesson of one answered "Not a lead"', async () => {
+    expect(await form(a, 'Test Linked', 'test.linked@example.com')).toBe('lead')
+    expect(await form(a, 'Test Lesson', 'test.lesson@example.com')).toBe('lead')
+    const page = await listContacts(db, a, { tab: 'leads' })
+    const linked = page.find((c) => c.fullName === 'Test Linked')!.id
+    const lesson = page.find((c) => c.fullName === 'Test Lesson')!.id
+    const [run] = await inWorkspace(db, a, (tx) => tx.insert(listRun).values({ workspaceId: a, year: 2026, fromAt: new Date(Date.UTC(2026, 0, 1)), toAt: new Date(Date.UTC(2027, 0, 1)) }).returning({ id: listRun.id }))
+    await inWorkspace(db, a, (tx) => tx.insert(listPerson).values({ workspaceId: a, runId: run!.id, name: 'Test Linked', emails: ['test.linked@example.com'], state: 'yes', contactId: linked }))
+    await inWorkspace(db, a, (tx) => tx.insert(leadLesson).values({ workspaceId: a, address: 'test.lesson@example.com', contactId: lesson }))
+    expect(await removeTestLeads(db, a, ['Test Linked', 'Test Lesson'], true)).toEqual({ people: 1, submissions: 1, notFound: ['Test Linked'], removed: true })
+    expect((await getContact(db, a, linked))?.fullName).toBe('Test Linked')
+    expect(await inWorkspace(db, a, (tx) => tx.select().from(leadLesson))).toHaveLength(0)
   })
 
   it('refuses any name that does not start with "Test "', async () => {
