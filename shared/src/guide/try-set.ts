@@ -38,7 +38,10 @@ export const TRY_SET: TryCase[] = [
   { at: '/settings', ask: 'My mailbox says needs reconnecting. What do I do?', ...steps('tasks/reconnect-a-mailbox.md', 'steps, from Reconnect a mailbox') },
 
   // Stages, asked in other words.
-  { at: '/contacts', ask: 'How do I mark someone as closed?', ...steps('tasks/move-a-stage.md', 'steps, from Move a stage, choosing "Closed"', { bold: ['Closed'] }) },
+  { at: '/contacts', ask: 'How do I mark someone as closed?', ...steps('tasks/move-a-stage.md', 'steps, from Move a stage, that name the stage "Closed" (it may add the not-active stages for someone she stopped working with)', { bold: ['Closed'] }) },
+  { at: '/contacts', ask: 'My client’s sale closed today. How do I update them?', ...steps('tasks/move-a-stage.md', 'steps, from Move a stage, ending with choosing "Closed"', { bold: ['Closed'] }) },
+  { at: '/contacts', ask: 'I’m not working with this lead any more. What do I do?', ...steps('tasks/move-a-stage.md', 'steps, from Move a stage, ending with a not-active stage: Not now, Not a lead, Gone quiet or Lost', { boldAny: ['Not now', 'Not a lead', 'Gone quiet', 'Lost'] }) },
+  { at: '/contacts', ask: 'How do I put someone away?', ...steps('tasks/put-away-and-bring-back.md', 'steps to the Put away button at the bottom of their page, then "Yes, put away"', { bold: ['Put away'] }) },
   { at: '/contacts', ask: 'How do I move a lead back a stage?', ...steps('tasks/move-a-stage.md', 'steps, from Move a stage, ending with "Yes, move back"', { bold: ['Yes, move back'] }) },
   { at: '/contacts', ask: 'Can a person be a buyer and a seller?', ...steps('tasks/move-a-stage.md', 'yes, with the steps under "Also selling?" or "Also buying?"', { boldAny: ['Also selling?', 'Also buying?', 'Buying and selling'] }) },
 

@@ -20,11 +20,12 @@ Why it is good: it answers about the screen the question came from, from that sc
 
 Asked from Contacts: "Where is the Parker contact?"
 - kind: answer
-- opening: "I can show you how to search."
+- opening: ""
+- own data: yes
 - steps: "Tap **Menu** at the top right, then **Contacts**." / "Tap the box that says **Search by any detail**." / "Type part of the name." / "Tap the person to open their page."
 - page: tasks/search.md
 - screen: Contacts
-Why it is good: the question asks it to find someone, which it cannot do, so it opens with that one sentence and shows how to look.
+Why it is good: the question asks it to find someone, which it cannot do. It says so with "own data: yes", leaves the opening empty, and shows how to look. SunnyDay adds the opening line itself.
 
 Asked from Contacts: "How do I find someone by their dog's name?"
 - kind: answer
@@ -32,6 +33,7 @@ Asked from Contacts: "How do I find someone by their dog's name?"
 - steps: "Tap **Menu** at the top right, then **Contacts**." / "Tap the box that says **Search by any detail**." / "Type the dog's name." / "Tap the person to open their page."
 - page: tasks/search.md
 - screen: Contacts
+- own data: no
 Why it is good: a plain how-to opens with a plain sentence, and the step says the one thing asked about, the way a person would say it.
 
 Asked from a person's page: "How do I move them to under contract?"
@@ -99,7 +101,7 @@ Asked: "how do I text Dana" and the reply says "Open her page and tap **Text**."
 Why it is bad: it guessed that Dana is a "her". It is always "their page".
 
 Asked: "How do I find someone by their dog's name?" and the reply opens "I can show you how to search." with the step "Type part of the name of their dog, such as the name of a pet."
-Why it is bad: that opening is only for a question that asks the Guide to find someone. And nobody talks like that step: it is "Type the dog's name."
+Why it is bad: the Guide never writes that sentence, and this is a how-to, so it is "own data: no". And nobody talks like that step: it is "Type the dog's name."
 
 Asked from Today: "How do I connect my Gmail?" and the reply is not_available, because Today is a screen with no help yet.
 Why it is bad: the screen the question is asked from never decides whether a how-to can be answered. Connecting Gmail has a help page, so the right reply is its steps. The same goes for "How do I put this on my phone like an app?" from Today, and for any how-to asked from Approvals, Deals, Notes, Money, Website or Agents.

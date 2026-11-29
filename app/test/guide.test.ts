@@ -64,7 +64,7 @@ const pretend =
     handed.push(input)
     return { result: said, costDollars }
   }
-const searchSteps = { said: 'answer' as const, intro: 'I can show you how to search.', steps: ['Tap **Menu** at the top right, then **Contacts**.', 'Tap the box that says **Search by any detail**.'], page: 'tasks/search.md', screen: 'Contacts' as const }
+const searchSteps = { said: 'answer' as const, intro: 'Search looks at every detail.', steps: ['Tap **Menu** at the top right, then **Contacts**.', 'Tap the box that says **Search by any detail**.'], page: 'tasks/search.md', screen: 'Contacts' as const }
 
 const saved = (workspaceId: string) => inWorkspace(db, workspaceId, (tx) => tx.select().from(guideQuestion))
 
@@ -117,7 +117,7 @@ describe('asking', () => {
   it('answers in steps, names the help page, and offers the screen to go to', async () => {
     guide.setGuideAsker(pretend(searchSteps))
     const shown = await guide.ask(agent.me, { question: 'How do I find someone?', address: '/settings' })
-    expect(shown).toEqual({ said: 'answer', intro: 'I can show you how to search.', steps: searchSteps.steps, page: { path: 'tasks/search.md', title: 'Search your contacts' }, goTo: 'Contacts' })
+    expect(shown).toEqual({ said: 'answer', intro: 'Search looks at every detail.', steps: searchSteps.steps, page: { path: 'tasks/search.md', title: 'Search your contacts' }, goTo: 'Contacts' })
   })
 
   it('"What is this?" is asked with the screen she is on', async () => {
@@ -235,7 +235,7 @@ describe('asking', () => {
 describe('THE GUIDE HAS NO WAY TO READ CONTACTS, MAIL OR NOTES', () => {
   it('asked about a person, on that person\'s own page, the AI is handed her question, the screen\'s name and the help folder, and nothing of hers', async () => {
     handed.length = 0
-    guide.setGuideAsker(pretend(searchSteps))
+    guide.setGuideAsker(pretend({ ...searchSteps, ownData: true }))
     const shown = await guide.ask(agent.me, { question: 'Where is the Parker contact?', address: `/contacts/${personId}` })
     expect(shown.intro).toBe('I can show you how to search.')
     expect(handed).toHaveLength(1)

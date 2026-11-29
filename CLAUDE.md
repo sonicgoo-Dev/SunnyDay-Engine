@@ -150,7 +150,7 @@ State the server keeps (database pool, ready flag) hangs off one
   looked up inside `inWorkspace` first.
 - **Stages**: only forward on the main path when automatic (`mayMove`);
   she moves back only after "Move back?" (`confirmBack`). Lead = New,
-  Written to, Talking; past that, client; all sides closed = "Not active".
+  Written to, Talking; past that, client; every side at a not-active stage (Not now, Not a lead, Gone quiet, Lost; never called "closed", which means the sale closed) = "Not active".
 - **The nickname** lives in its own table. Anything that writes to a
   client uses `clientName()` (goes by, else first name).
   `shared/test/nickname.test.ts` lists the only files allowed to touch it;
@@ -248,7 +248,7 @@ State the server keeps (database pool, ready flag) hangs off one
 - **Nothing is sent and no reply is drafted** (that is Build 8). Mail is
   read, never changed. Mail text is read for the AI and never kept.
 - **"Not a lead" never deletes** (Eric, Nov 28, 2026). It moves the
-  person to the closed stage "Not a lead" and keeps the sender's address
+  person to the not-active stage "Not a lead" and keeps the sender's address
   as the lesson (`ws.lead_lesson`, her workspace only). Moving them back
   takes the lesson away. Delete for good is Build 22.
 - **The website door** (`/api/forms/fluent`) answers without a sign-in

@@ -63,7 +63,7 @@ left empty.
 ### Which tab will they be on?
 
 At **New**, **Written to** or **Talking** they are on **Leads**. At any
-later stage they are on **Clients**. If you choose a closed stage (Not
+later stage they are on **Clients**. If you choose a not-active stage (Not
 now, Not a lead, Gone quiet or Lost), they are under **Not active** on
 **Leads**.
 

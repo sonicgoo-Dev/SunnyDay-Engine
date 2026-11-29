@@ -263,6 +263,7 @@ export const guideOutput = z.object({
   steps: z.array(z.string()).describe('For an answer: the steps in order, one action each, without numbers, button names in **bold** exactly as the page has them. Otherwise an empty list.'),
   page: z.string().nullable().describe('For an answer: the path of the help page it came from, exactly as given, for example tasks/search.md. Otherwise null.'),
   screen: z.enum(GUIDE_SCREENS).nullable().describe('For an answer: the screen the answer is about. Otherwise null.'),
+  ownData: z.boolean().describe('true only when the question asks you to find, look up or tell something about a particular person, deal, email or note of theirs, such as "Where is the Parker contact?". false for every how-to question, including "How do I search for someone?".'),
 })
 export type GuideAsker = (input: GuideInput) => Promise<{ result: GuideRaw; costDollars: number }>
 

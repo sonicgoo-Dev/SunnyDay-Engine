@@ -28,7 +28,7 @@ them. New leads and Build my list also show at the top of this screen.
 3. The search box, **Search by any detail**.
 4. Three tabs: **Clients**, **Leads** and **Business contacts**.
 5. The list of people on the tab you chose.
-6. **Not active**, on the **Leads** tab only, if anyone is at a closed stage. Tap it to unfold.
+6. **Not active**, on the **Leads** tab only, if anyone is at a not-active stage. Tap it to unfold.
 7. **People you have put away**, at the very bottom.
 
 **Open a person's page**
@@ -49,7 +49,7 @@ them. New leads and Build my list also show at the top of this screen.
 Their stage decides.
 
 - **Leads**: people at **New**, **Written to** or **Talking**.
-- **Clients**: anyone past **Talking**, including past clients, unless their stage is a closed one.
+- **Clients**: anyone past **Talking**, including past clients, unless their stage is a not-active one.
 - **Business contacts**: lenders, title, inspectors, other agents and referral partners.
 
 Moving a lead past **Talking** moves them to **Clients** by itself.
@@ -58,7 +58,7 @@ Moving a lead past **Talking** moves them to **Clients** by itself.
 
 People whose stage is **Not now**, **Not a lead**, **Gone quiet** or
 **Lost**. They are folded away at the bottom of the **Leads** tab. A person who
-is both buying and selling is folded away only when both sides are closed. Tap
+is both buying and selling is folded away only when both sides are at one of those stages. Tap
 **Not active** to see them.
 
 ### What is on a person's page?

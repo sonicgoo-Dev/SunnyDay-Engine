@@ -79,7 +79,7 @@ arrives.
 
 ### What does "Not a lead" do?
 
-Nothing is deleted. The person moves to the closed stage **Not a lead**,
+Nothing is deleted. The person moves to the not-active stage **Not a lead**,
 and you will find them on the **Leads** tab under **Not active**.
 SunnyDay also remembers the address they wrote from, so the next email
 from that address raises no alert. This is remembered for you alone.

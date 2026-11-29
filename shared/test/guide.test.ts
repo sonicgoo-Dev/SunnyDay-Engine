@@ -31,6 +31,7 @@ const answer = (over: Partial<GuideRaw> = {}): GuideRaw => ({
   steps: ['Tap **Menu** at the top right, then **Contacts**.', 'Tap the box that says **Search by any detail**.'],
   page: 'tasks/search.md',
   screen: 'Contacts',
+  ownData: false,
   ...over,
 })
 
@@ -134,6 +135,75 @@ describe('the check on every answer', () => {
   })
 })
 
+describe('"I can show you how to search." is the app\'s own line', () => {
+  it('is added by the app when the question was recognised as asking for her own data, whatever opening the AI wrote', () => {
+    for (const intro of ['', 'Search finds a person by any detail.', SEARCH_OPENING, 'I can show you how to search!']) expect(holdToTheHelp(answer({ ownData: true, intro }), pages).intro, intro).toBe(SEARCH_OPENING)
+  })
+
+  it('is stripped from every other answer, so a plain how-to never opens with it', () => {
+    expect(holdToTheHelp(answer({ intro: SEARCH_OPENING }), pages)).toMatchObject({ said: 'answer', intro: '' })
+    expect(holdToTheHelp(answer({ intro: 'I can show you how to search. Search looks at every detail.' }), pages).intro).toBe('Search looks at every detail.')
+    expect(holdToTheHelp(answer({ intro: 'i can show you how to search' }), pages).intro).toBe('')
+    expect(holdToTheHelp(answer({ intro: 'I can show you how to search for someone.' }), pages).intro).toBe('')
+    expect(holdToTheHelp(answer({ intro: 'Search looks at every detail.' }), pages).intro).toBe('Search looks at every detail.')
+    // Left out by an older reply: the same as no.
+    const { ownData: _left, ...old } = answer({ intro: SEARCH_OPENING })
+    expect(holdToTheHelp(old, pages).intro).toBe('')
+  })
+
+  it('is only ever put on the steps for searching, and never rescues an answer that fails the check', () => {
+    expect(holdToTheHelp(answer({ ownData: true, intro: 'Their stage is on their page.', page: 'tasks/move-a-stage.md', steps: ['Tap the box under **Buyer stage**.'] }), pages).intro).toBe('Their stage is on their page.')
+    expect(holdToTheHelp(answer({ ownData: true, steps: ['Tap **Export**.'] }), pages).said).toBe('no_answer')
+    expect(holdToTheHelp({ ...answer({ ownData: true }), said: 'no_answer' }, pages).intro).toBe(NO_ANSWER)
+  })
+
+  it('the AI\'s reply has a yes or no for it, and a reply without one is not read', () => {
+    const said = (o: unknown) => [{ type: 'text', text: JSON.stringify(o) }]
+    expect(readGuide('end_turn', said(answer({ ownData: true })))).toMatchObject({ ownData: true })
+    const { ownData: _left, ...without } = answer()
+    expect(readGuide('end_turn', said(without))).toEqual(NO_GUIDE_ANSWER)
+  })
+})
+
+describe('"closed" means one thing: the sale closed', () => {
+  const page = pages.find((p) => p.path === 'tasks/move-a-stage.md')!
+  const plan = readFileSync(fileURLToPath(new URL('../../docs/plan/master-plan.md', import.meta.url)), 'utf8')
+
+  it('no help page, nor the Guide\'s job, calls Not now, Not a lead, Gone quiet and Lost "closed"', () => {
+    const told = ['job.md', 'examples.md'].map((f) => readFileSync(fileURLToPath(new URL(`../../agents/guide/${f}`, import.meta.url)), 'utf8'))
+    for (const text of [...pages.map((p) => p.text), ...told]) {
+      expect(text).not.toMatch(/closed\s+(stage|one)|sides\s+are\s+closed|closed\s+as\s+a|closes\s+anyone/i)
+    }
+    // And "put away" stays the name of one thing only: the Put away button.
+    for (const p of pages) expect(p.text, p.path).not.toMatch(/put-away\s+stage/i)
+  })
+
+  it('they are the not-active stages, in the help and in the plan', () => {
+    expect(page.text).toMatch(/### What are the not-active stages\?/)
+    expect(plan).toMatch(/\*\*Not-active stages for both:\*\* Not now, Not a lead, Gone quiet, Lost\./)
+    expect(plan).not.toMatch(/Closed stages/)
+    // The stage named Closed keeps its name.
+    expect(plan).toMatch(/Under contract, Closed, Past client/)
+    expect(namesOn(page)).toContain('Closed')
+  })
+
+  it('the Move a stage page answers "How do I mark someone as closed?": Closed for a sale that closed, a not-active stage otherwise, with what each one means', () => {
+    const at = page.text.indexOf('### How do I mark someone as closed?')
+    expect(at).toBeGreaterThan(0)
+    const answer = page.text.slice(at, page.text.indexOf('###', at + 5))
+    expect(answer).toMatch(/sale or purchase has closed, choose \*\*Closed\*\*/)
+    for (const name of CLOSED_STAGES) expect(answer, name).toContain(`**${name}**:`)
+    expect(answer).toMatch(/not-active stage/)
+  })
+
+  it('the try list asks it three more ways', () => {
+    expect(TRY_SET.find((c) => c.ask === 'My client’s sale closed today. How do I update them?')).toMatchObject({ said: 'answer', page: 'tasks/move-a-stage.md', bold: ['Closed'] })
+    expect(TRY_SET.find((c) => c.ask === 'I’m not working with this lead any more. What do I do?')).toMatchObject({ said: 'answer', page: 'tasks/move-a-stage.md', boldAny: [...CLOSED_STAGES] })
+    expect(TRY_SET.find((c) => c.ask === 'How do I put someone away?')).toMatchObject({ said: 'answer', page: 'tasks/put-away-and-bring-back.md', bold: ['Put away'] })
+    expect(TRY_SET.find((c) => c.ask === 'How do I mark someone as closed?')).toMatchObject({ bold: ['Closed'] })
+  })
+})
+
 describe('moving a stage, one of the most common questions', () => {
   const stage = (steps: string[]): GuideRaw => ({ said: 'answer', intro: '', steps, page: 'tasks/move-a-stage.md', screen: 'Contacts' })
   const page = pages.find((p) => p.path === 'tasks/move-a-stage.md')!
@@ -230,8 +300,12 @@ describe('the Guide\'s job, as it is written down', () => {
     expect(told).toMatch(/their page/)
   })
 
-  it('keeps the search opening for questions about a person\'s own data, and says so', () => {
-    expect(told).toContain(SEARCH_OPENING)
+  it('no longer asks the AI to write the search opening: it only says whether the question asks for her own data', () => {
+    // The sentence is in the job only where it says the app adds it, and in a bad example.
+    expect(told).not.toMatch(/open with "I can show you how to search\."/)
+    expect(told).not.toMatch(/- opening: "I can show you how to search\."/)
+    expect(told).toMatch(/never write .*"I can show you how to search\."/i)
+    expect(told).toMatch(/own data: yes/)
     expect(told).toMatch(/dog/)
   })
 })

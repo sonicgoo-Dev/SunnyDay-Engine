@@ -21,6 +21,8 @@ export const GUIDE_RESTING = 'The SunnyDay Guide has answered as many questions 
 export const GUIDE_TROUBLE = 'The SunnyDay Guide could not answer just now. Please try again.'
 /** The one opening the Guide's job gives it word for word, kept for a question about her own data ("Where is the Parker contact?"). */
 export const SEARCH_OPENING = 'I can show you how to search.'
+/** The help page whose steps that line opens. */
+export const SEARCH_PAGE = 'tasks/search.md'
 
 /** What the Guide said, in kind. "off", "resting" and "trouble" are the app speaking, when the AI was never asked or did not answer. */
 export const GUIDE_SAID = ['answer', 'no_answer', 'not_available', 'advice', 'off', 'resting', 'trouble'] as const
@@ -77,7 +79,15 @@ export function whereIs(pathname: string): { screen: GuideScreen | null; place: 
 // ---- The check on every answer ---------------------------------------------------
 
 /** What the AI hands back, before the check. */
-export type GuideRaw = { said: 'answer' | 'no_answer' | 'not_available' | 'advice'; intro: string; steps: string[]; page: string | null; screen: GuideScreen | null }
+export type GuideRaw = {
+  said: 'answer' | 'no_answer' | 'not_available' | 'advice'
+  intro: string
+  steps: string[]
+  page: string | null
+  screen: GuideScreen | null
+  /** The AI's yes or no: does the question ask the Guide to find or tell her something of her own (a person, a deal, mail, a note)? It cannot, so the app opens the search steps with its own line. */
+  ownData?: boolean
+}
 
 /** What she is shown. */
 export type GuideAnswer = {
@@ -158,7 +168,10 @@ export function answerWithoutAsking(question: string, screen: GuideScreen | null
 export function holdToTheHelp(raw: GuideRaw, pages: HelpPage[]): GuideAnswer {
   if (raw.said !== 'answer') return fixedAnswer(raw.said)
   const page = pages.find((p) => p.path === raw.page)
-  const intro = tidy(raw.intro)
+  // "I can show you how to search." is the app's line, never the AI's: taken off whatever the AI wrote,
+  // and put on by the app only when the question asks for her own data and the answer is the steps for searching.
+  const written = tidy(raw.intro).replace(/^i can show you how to search\b[^.]*\.?\s*/i, '')
+  const intro = raw.ownData === true && page?.path === SEARCH_PAGE ? SEARCH_OPENING : written
   const steps = raw.steps.map(tidy).filter(Boolean).slice(0, MAX_STEPS)
   if (!page || page.kind === 'index' || steps.length === 0) return fixedAnswer('no_answer')
   // A stray, unclosed "**" would show as two asterisks.

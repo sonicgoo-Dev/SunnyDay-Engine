@@ -137,7 +137,7 @@ Every person has one record, one stage and one running history, and SunnyDay bui
 
 **Seller stages:** New, Written to, Talking, Listing appointment, Signed, Listed, Under contract, Closed, Past client.
 
-**Closed stages for both:** Not now, Not a lead, Gone quiet, Lost.
+**Not-active stages for both:** Not now, Not a lead, Gone quiet, Lost.
 
 A stage never moves backward on its own. Agents may move someone forward; only she moves someone back. A person can be a buyer and a seller at once, with a stage for each.
 

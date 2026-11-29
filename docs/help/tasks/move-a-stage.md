@@ -58,12 +58,29 @@ stage it had comes back.
 **New**, **Written to**, **Talking**, **Listing appointment**,
 **Signed**, **Listed**, **Under contract**, **Closed**, **Past client**.
 
-### What are the closed stages?
+### How do I mark someone as closed?
+
+If their sale or purchase has closed, choose **Closed**: tap the box
+under **Buyer stage** or **Seller stage** on their page and choose
+**Closed**.
+
+If you have stopped working with them, choose a not-active stage
+instead, from the end of the same list:
+
+- **Not now**: they are not ready yet and may come back.
+- **Not a lead**: they were never a real inquiry.
+- **Gone quiet**: they stopped answering.
+- **Lost**: they went with someone else.
+
+### What are the not-active stages?
 
 **Not now**, **Not a lead**, **Gone quiet** and **Lost**. They are at
-the end of both lists. Someone is folded away under **Not active** at the bottom of the
-**Leads** tab once every side they have is at a closed stage. A person
-closed as a buyer but still open as a seller stays where they are.
+the end of both lists, and they are for people you have stopped working
+with. They are not the stage **Closed**, which is for a sale or
+purchase that has closed. Someone is folded away under **Not active**
+at the bottom of the **Leads** tab once every side they have is at a
+not-active stage. A person who is not active as a buyer but still open
+as a seller stays where they are.
 
 ### How does a stage change the tab?
 
@@ -73,7 +90,7 @@ side is further along.
 
 ### Does SunnyDay ever move a stage by itself?
 
-Not backward, and it never closes anyone. A new inquiry comes in at
+Not backward, and it never moves anyone to a not-active stage. A new inquiry comes in at
 **New**. From there the stage is yours to move.
 
 ### Is a move recorded?
