@@ -2,9 +2,11 @@
 
 A copy for sessions that cannot open the live document. The live version
 (https://claude.ai/artifact/25it1q2FM1qYhzq5tNah7e) is newer when they
-disagree; tell Eric if you find a difference. This copy: Nov 18, 2026.
+disagree; tell Eric if you find a difference. This copy: Nov 28, 2026
+(Build 5b added, and the help folder; decided by Eric that day).
 
-SunnyDay is built as 22 small builds in 7 stages, each ending with
+SunnyDay is built as 22 small builds in 7 stages (plus Build 5b, added
+Nov 28, 2026), each ending with
 something that can be tried on a phone before the next begins. This plan
 follows `master-plan.md`; when the two disagree, the master plan wins.
 
@@ -22,8 +24,12 @@ follows `master-plan.md`; when the two disagree, the master plan wins.
    **Eric tries it and approves.**
 6. **Deploy** only after **Eric's go-ahead**; watch it and confirm the
    live app is healthy.
-7. **Help pages and tracker.** Help pages for what was added, the
-   rulebook (`CLAUDE.md`) updated, the tracker ticked.
+7. **Help pages and tracker.** Help pages live in `docs/help/`: one page
+   per screen and one per task, with an index, all in one layout. The
+   pages for what was added are written or updated and the index is made
+   current; the rulebook (`CLAUDE.md`) is updated; then the tracker is
+   ticked. A build is not ticked until its help pages are current
+   (Eric, Nov 28, 2026).
 
 ## Rules that hold for every build
 
@@ -65,7 +71,7 @@ touch anything belonging to Oomph Engine.
 | Stage | Name | Builds | Gate that follows |
 | --- | --- | --- | --- |
 | 1 | Foundation | 1 to 2 | |
-| 2 | Contacts and leads | 3 to 6 | Gate A: the first tester uses it daily |
+| 2 | Contacts and leads | 3 to 6, with 5b | Gate A: the first tester uses it daily |
 | 3 | Voice and follow-up | 7 to 9 | |
 | 4 | Deals | 10 to 14 | Gates B and C: the test group is invited |
 | 5 | Money | 15 to 16 | |
@@ -115,11 +121,22 @@ Lead source recorded at capture.
 as a lead within a minute, with the form's answers on the contact page. A
 test email from a stranger becomes a lead; a supplier newsletter does not.
 
+**5b. The SunnyDay Guide, first version.** Moved up from Build 21 (Eric,
+Nov 28, 2026) so the first tester can learn the system by asking. A Help
+button on every screen. How-to answers in short steps, from the help
+folder (`docs/help/`) only. Knows the screen she is on. A "Take me
+there" button. Questions it cannot answer are saved to a list Eric reads
+in the app. It reads none of her data and never acts. (Brief awaiting
+Eric's approval.)
+*Done when:* from her phone she asks ten common questions and each gets
+a correct answer in steps. "Take me there" opens the right screen and
+changes nothing. An uncovered question appears on Eric's list.
+
 **6. Notes, Today and the morning email.** The Note button on every
 screen and the Notes screen, with the Note Sorter filing each spoken fact
 after her approval. Today with its three things, calls and texts, new
-leads and people waiting. The morning email. A simple Help button that
-answers from the help pages written so far.
+leads and people waiting. The morning email. (The simple Help button
+once planned here is dropped; Build 5b replaces it. Eric, Nov 28, 2026.)
 *Done when:* she speaks one note about a client and approves where each
 fact goes. Today and the morning email show the same list. A quiet
 morning still sends "nothing needs you today".
@@ -244,11 +261,11 @@ and the Settings screen, complete.
 *Done when:* a helper signs in, edits a draft and a deal, and has no Send
 button anywhere. A test proves a helper cannot open Money when it is off.
 
-**21. The SunnyDay Guide and self-serve setup.** The full Guide: knows the
-screen she is on, jumps to the right place, answers questions about her
-own workspace, never acts. "Send this to support". The weekly list of
-questions it could not answer. The guided first-time setup. A check that
-blocks a release when a screen changed and its help page did not.
+**21. The SunnyDay Guide and self-serve setup.** The rest of the Guide;
+its first version is Build 5b. The guided first-time setup. Questions
+about her own workspace. "Why did this happen?" answers. "Send this to
+support". A check that blocks a release when a screen changed and its
+help page did not. It still never acts.
 *Done when:* a new tester goes from invitation to a confirmed contact
 list and a voice note without contacting Eric. Ten common questions all
 get correct answers.
@@ -267,8 +284,10 @@ decision alone.
 
 Stage 1 is finished, and Builds 1 to 3 are live and confirmed (Nov 18,
 2026). Build 4 was ticked on Nov 28, 2026. Build 5 is next; its brief is
-approved. A build is ticked only when its "Done when" test has passed
-and its help pages are written.
+approved. Build 5b follows it; its brief is awaiting Eric's approval. A
+build is ticked only when its "Done when" test has passed and its screen
+page and task pages in `docs/help/` are written or updated and the index
+is current.
 
 - [x] 1. Skeleton and sign-in (live Nov 17, 2026)
 - [x] 2. Mail connections and the engine room (live Nov 18, 2026; the
@@ -279,6 +298,7 @@ and its help pages are written.
   her current clients are in Contacts after her first sittings on the
   last 12 months.
 - [ ] 5. Lead capture
+- [ ] 5b. The SunnyDay Guide, first version (brief awaiting Eric's approval)
 - [ ] 6. Notes, Today and the morning email
 - [ ] Gate A: the first tester uses it daily
 - [ ] 7. Voice Reader and the voice note

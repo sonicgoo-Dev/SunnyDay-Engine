@@ -329,3 +329,28 @@ are set by hand in Render, never in `render.yaml`.
 - Don't read or write a `ws` table outside `inWorkspace`.
 - Don't add a paid service without Eric's approval of the cost.
 - Don't touch anything belonging to Oomph Engine or PlainSend.
+
+<!-- BEGIN help library (added by the help-folder branch, Nov 28, 2026; keep as one section) -->
+## The help library (`docs/help/`)
+
+**Standing rule (Eric, Nov 28, 2026): a build is not ticked until its
+screen page and task pages are written or updated in `docs/help/` and
+the index is current.**
+
+The pages a new user learns from, and the only source the in-app
+SunnyDay Guide (Build 5b) answers from.
+
+- `README.md` is the index: every page, one line each, by screen, and
+  the screens that have no help yet. `getting-started.md` is the first
+  day. `screens/` has one page per screen that exists today; `tasks/`
+  one page per task, linked from its screen page.
+- Every page has the same header (title, screen, kind, build, updated)
+  and the same five headings, in this order: What this is for, How to,
+  Common questions, If something goes wrong, Related.
+- Plain language, written to "you", phone first. One page, one topic;
+  each page stands alone. Button names match the app exactly.
+- Only what is true today. No "coming soon" pages, nothing planned,
+  nothing guessed. A screen with nothing built is listed in the index
+  as having no help yet.
+- Never a real person's name, address or email; made-up examples only.
+<!-- END help library -->

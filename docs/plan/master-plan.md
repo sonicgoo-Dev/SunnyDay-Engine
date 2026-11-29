@@ -476,6 +476,22 @@ Every screen has a Help button that opens the SunnyDay Guide, an AI assistant th
 - See or mention any other agent's workspace.
 - Guess. When it does not know, it says so and offers "Send this to support".
 
+**Built in two parts (Eric, Nov 28, 2026)**
+
+- **First version, Build 5b**, right after lead capture, so the first tester can learn the system by asking. A Help button on every screen. How-to answers in short steps, from the help folder only. It knows the screen she is on and offers a "Take me there" button. Questions it cannot answer are saved to a list Eric reads in the app. It reads none of her data and never acts.
+- **The rest, Build 21.** The guided first-time setup, questions about her own workspace, "why did this happen?" answers, and the check that blocks a release when a screen changed and its help page did not.
+
+**The help folder (`docs/help/`)**
+
+It has two jobs: to teach a new user the system without contacting Eric, and to be the only source the Guide answers from. So every page is written for a person to follow and for an AI to find one clear answer.
+
+- An index (`README.md`) lists every page, one line each, by screen, and names the screens that have no help yet, so the Guide never describes something a user cannot do.
+- `getting-started.md` takes a new user from first sign-in to a useful first day.
+- One page per screen (`screens/`), only for screens that exist today, and one page per task (`tasks/`), linked from its screen page.
+- Every page has the same layout: a header (title, screen, kind, build, last updated), then What this is for, How to, Common questions, If something goes wrong, Related.
+- Plain language, phone first, the exact words on the buttons, only what is true today, made-up examples only.
+- A build is not ticked until its pages are written or updated and the index is current.
+
 **How it knows the product**
 
 - A set of plain-English help pages, one per screen and per task, written as each stage is built. These are the only source it answers from, so its answers match the product as it is today.
@@ -502,13 +518,13 @@ Seven stages, each ending with something the first tester can use and a stop for
    - *She can:* snap a receipt and see the year so far.
 6. **Past clients and website.** Keep-in-Touch: after-closing check-ins, the review ask, home anniversaries and birthdays. Then the Website screen: the Website Reader, the Content Writer and drafts sent to her site.
    - *She can:* stay in touch with every past client without a list of her own, and approve a blog draft for her site.
-7. **Ready for others.** Helper sign-in and roles, the self-serve setup flow, the Agents and Settings screens complete, the SunnyDay Guide with its full set of help pages and "Send this to support", privacy page and terms, billing ready to switch on, Google's review started.
+7. **Ready for others.** Helper sign-in and roles, the self-serve setup flow, the Agents and Settings screens complete, the rest of the SunnyDay Guide (its first version arrives in Stage 2) with its full set of help pages and "Send this to support", privacy page and terms, billing ready to switch on, Google's review started.
    - *She can:* add her assistant; Eric can invite the rest of the test group.
 
 **Rules for every stage**
 
 - Plan first, in plain language, then build, then stop for Eric to try it.
-- Each stage has its own short written brief and deploy checklist, as in Oomph, and ends with the help pages for what it added. A simple Help button that answers from those pages arrives with Stage 2.
+- Each stage has its own short written brief and deploy checklist, as in Oomph, and ends with the help pages for what it added. The first version of the SunnyDay Guide, a Help button on every screen that answers from those pages, arrives in Stage 2 as Build 5b (Eric, Nov 28, 2026); it replaces the simple Help button once planned for Build 6.
 - Agents start at Suggest only and move up a notch after a week of drafts needing no edits.
 - The wider test group is invited after Stage 4 at the earliest, so they meet a product that already tracks clients, leads and deals. Outlook users are invited once Outlook mail works, which is built right after Stage 4.
 
