@@ -492,3 +492,20 @@ look at with each new tester's site.
   matched to the mail log's text; the first notice read from her real
   mailbox (after the Lead Spotter is switched on) is the proof.
 - The real Claude call on real mail (a paid call, his to approve).
+
+## The add-on on the real site (Nov 28, 2026)
+
+- Installed by Eric from the WordPress Plugins screen (version 1.1.0),
+  forms 3 to 6 ticked, the settings page says Connected.
+- **Website leads land in the first tester's workspace**: the add-on key
+  was made in it, and a key belongs to the workspace it was made in.
+- Eric's four "Test" forms (5:37 to 5:38 PM) each arrived within a
+  minute with the right kind (Seller, Home value request, Relocating,
+  Buyer), the answers on the page and "Your website" as how they found
+  her. A three-line message arrived whole.
+- The add-on's "Last sent" also shows the time of a connection check.
+  To be reworded the next time the add-on changes.
+- Those four forms' notices arrived before switch-on, so they are never
+  read (decision 4). The notice reader is proven by two fresh tests
+  after switch-on: one form with its tick taken off (the notice alone
+  makes the lead), and one through both doors (one lead, not two).
