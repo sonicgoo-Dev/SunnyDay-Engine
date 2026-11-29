@@ -54,6 +54,10 @@ you connect it, the page says **Not connected** and nothing is sent.
    tap **Save these forms**. Leave out anything else, such as a
    newsletter sign-up. Nothing is sent until you save this list.
 
+The key is shown only that one time. If you lose it, tap **Make a new
+key** in SunnyDay and paste the new one into the add-on. The old key
+stops working at once.
+
 ## Choosing which forms are sent
 
 Only the forms you tick are sent to SunnyDay. The first time, the page
@@ -61,9 +65,13 @@ ticks its best guess for you: check it, then save. You can change the
 list at any time. A form you add to your site later is not sent until
 you tick it.
 
-The key is shown only that one time. If you lose it, tap **Make a new
-key** in SunnyDay and paste the new one into the add-on. The old key
-stops working at once.
+## What the page shows
+
+- **Status** says **Connected** when SunnyDay has accepted your key.
+- **Forms sent** lists the forms you ticked.
+- **Last sent** is the last time SunnyDay accepted anything from the
+  add-on. A connection check counts too, so a time here does not always
+  mean a visitor filled in a form.
 
 ## If your site uses a page cache
 
