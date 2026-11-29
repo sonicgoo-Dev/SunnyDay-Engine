@@ -424,8 +424,6 @@ Left, and known:
 
 - A message line that starts "From:" cuts a notice's text short there
   (the mail tidier's rule for quoted mail). The add-on's copy is whole.
-- If her site's email template adds a footer, it would join the last
-  answer of a notice. To check on the first real notice.
 - A submission already waiting in the add-on when its form is unticked
   is still sent.
 
@@ -438,15 +436,59 @@ Looked at on a screen here (made-up people, phone width, light and
 dark): the three kinds of alert, a long unbroken word, and a closed
 client who stays closed.
 
+## The real notice (read by Eric from the site's mail log, Nov 28, 2026)
+
+His test Relocation form. What it showed, and what changed:
+
+- **It goes from her own address to her own address.** The site's mail
+  plugin sends as her, under the business's name. So the sender proves
+  nothing. Mail from one of her own addresses now counts as a notice
+  only when it carries at least two of a notice's three signs: the
+  subject's shape ('... from [name] (on "page")'), an opening sentence
+  before the answers, and "Sent from:" with the page's address after
+  them. Two of three, not all three, so another tester's differently
+  worded notice still has a chance; her own notes carry none.
+- **A footer follows the page's address**: "© Amy Hempel Realty.
+  Powered by FluentForm." As first built it would have joined the last
+  answer. Everything after the "Sent from:" line is now left out, and a
+  footer is also known by its own words when that line is missing.
+- **One notice may be held more than once**: in her inbox and among her
+  sent mail, and in her second mailbox. Her Google mailbox keeps one
+  message under both names, which SunnyDay stores once. Her second
+  mailbox keeps separate copies. A second notice with the very same
+  answers within twenty minutes is now the same submission: one lead,
+  one alert.
+- **Blank questions are missing altogether** (his had only Name, Email
+  and Message). This was already handled; it is now tested on his exact
+  notice.
+- Reply-To is the visitor: confirmed. It arrived in her Inbox, not Spam.
+
+The fixtures (`shared/test/fixtures/fluent-notices.ts`) now build the
+notice this way, footer included.
+
+A fresh reviewer read this change. Fixed, each with a test:
+
+- A visitor's own last line ("Copyright question about your photos")
+  could be taken for the footer and lost. The footer rule now applies
+  only where it cannot be an answer.
+- Her own note with a listing's web address in it could pass as a
+  notice. "Sent from:" now counts only for a page on her own website,
+  and a page on any other website is never kept.
+- Copies of one notice arriving hours apart (a slow forward to her
+  second mailbox) made a second alert. The same notice within a day is
+  now one, matched by form, person and message.
+- A notice that names its page before its answers is still read.
+
+Known and left: a tester whose forms send Fluent Forms' default notice
+(no opening sentence, no "Sent from:") from their own address will not
+have it read. The add-on is the main door; the notice is the net. To
+look at with each new tester's site.
+
 ## To verify by Eric, not provable here
 
 - The real add-on on the real site, and the four real forms. The add-on
   has never run on a real WordPress.
-- The address her notices are really sent from ("the site's default
-  sender"). The reader accepts her site's own domain and her own
-  addresses. If the sender is anything else, notices will not be
-  recognised; the add-on is unaffected.
-- A real notice as it lands in the mailbox. The reader is built to the
-  wording Eric gave and to Fluent Forms' own code for the table; no
-  real notice has been read.
+- The notice as SunnyDay's own mailbox reading gets it. The reader is
+  matched to the mail log's text; the first notice read from her real
+  mailbox (after the Lead Spotter is switched on) is the proof.
 - The real Claude call on real mail (a paid call, his to approve).

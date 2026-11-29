@@ -3,11 +3,19 @@
 // on Nov 28, 2026. No visitor's answers are here: only the forms' own
 // wording. The people in the tests are made up.
 //
-// Every notice: from the name "Amy Hempel Realty website" at the site's
-// default sender, Reply-To the visitor, sent as HTML. The body is an
-// opening sentence, Fluent Forms' own table of every answer ({all_data}),
-// then "Sent from:" and the page's address. The subject ends with
-// (on "the page's title").
+// Every notice, as one really arrived (read by Eric from the site's mail
+// log for his test Relocation form of Nov 28, 2026):
+//  - From her own address to her own address. The display name is the
+//    business's name: the site's mail plugin (FluentSMTP) replaces the
+//    form's own From name.
+//  - Reply-To the visitor.
+//  - Body, in order: an opening sentence; each answer as a line for the
+//    question and a line for the answer (Fluent Forms' own table,
+//    {all_data}); "Sent from:" and the page's address; then a footer line,
+//    "© [business name]. Powered by FluentForm.", which is not an answer.
+//  - A question left blank is missing altogether.
+//  - The subject ends with (on "the page's title").
+//  - Sent through the site's SMTP connection; it arrived in her Inbox.
 //
 // Two other forms exist on the site and are not lead forms: form 1
 // "Contact Form Demo" and form 2 "Subscription Form". The live site has
@@ -63,7 +71,9 @@ export const REAL_CHOICES = {
   area: ['Port Angeles', 'Sequim', 'Not sure yet'],
 }
 
-export const NOTICE_FROM_NAME = 'Amy Hempel Realty website'
+export const NOTICE_FROM_NAME = 'Amy Hempel Realty'
+/** The footer the site's email template puts under every notice. Other sites have their own business name in it. */
+export const noticeFooter = (business = 'Amy Hempel Realty') => `© ${business}. Powered by FluentForm.`
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -74,9 +84,9 @@ export const realSubject = (form: RealForm, fullName: string, pageTitle: string)
  * The notice's HTML body, built exactly as Fluent Forms builds it
  * (ShortCodeParser, "all_data"): one row for each question, then one for
  * its answer; a question left empty is left out; a line break in an answer
- * is a <br>.
+ * is a <br>. The footer follows, in the email template's own block.
  */
-export function realNoticeHtml(form: RealForm, answers: Record<string, string>, pageUrl: string): string {
+export function realNoticeHtml(form: RealForm, answers: Record<string, string>, pageUrl: string, business = 'Amy Hempel Realty'): string {
   let table = '<table class="ff_all_data" width="600" cellpadding="0" cellspacing="0"><tbody>'
   for (const [field, label] of form.questions) {
     const value = answers[field]
@@ -84,7 +94,7 @@ export function realNoticeHtml(form: RealForm, answers: Record<string, string>, 
     table += `<tr class="field-label"><th style="padding: 6px 12px; background-color: #f8f8f8; text-align: left;"><strong>${esc(label)}</strong></th></tr><tr class="field-value"><td style="padding: 6px 12px 12px 12px;">${esc(value).replace(/\n/g, '<br />')}</td></tr>`
   }
   table += '</tbody></table>'
-  return `<p>${form.opening}</p>${table}<p>Sent from: ${pageUrl}</p>`
+  return `<table><tr><td><p>${form.opening}</p>${table}<p>Sent from: ${pageUrl}</p></td></tr></table><table><tr><td><p>${esc(noticeFooter(business))}</p></td></tr></table>`
 }
 
 /** What the add-on sends for the same submission: each question in the form's own words. */
