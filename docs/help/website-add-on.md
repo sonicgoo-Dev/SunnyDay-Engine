@@ -27,13 +27,29 @@ answers to SunnyDay, where they become a new lead.
 Turning it off leaves your forms, and the notice emails they send you,
 working exactly as before.
 
+## Installing it
+
+The add-on comes as one file, `sunnyday-leads` followed by its version
+number, ending in `.zip`. You put it on your site from WordPress itself.
+Nobody needs access to your web host, and no password is shared.
+
+1. Sign in to your website's WordPress admin.
+2. In the left menu, click **Plugins**, then **Add New Plugin**.
+3. At the top, click **Upload Plugin**, then **Choose File**, and pick
+   the add-on's file.
+4. Click **Install Now**, then **Activate Plugin**.
+
+**Settings** in the left menu now has a **SunnyDay Leads** entry. Until
+you connect it, the page says **Not connected** and nothing is sent.
+
 ## Connecting it
 
 1. In SunnyDay, open **Settings** and find **Your website**.
 2. Tap **Make an add-on key**. The key is shown once. Tap **Copy the key**.
 3. On your website, open **Settings**, then **SunnyDay Leads**. Paste the
    key and save.
-4. The page should say **Connected**.
+4. The page should say **Connected**. To check again at any time, click
+   **Check the connection**.
 5. Under **Which forms to send**, tick the forms that bring you leads and
    tap **Save these forms**. Leave out anything else, such as a
    newsletter sign-up. Nothing is sent until you save this list.

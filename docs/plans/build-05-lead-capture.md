@@ -204,12 +204,12 @@ In `ws`, each behind the wall in the same change:
 
 After Eric's go-ahead, in this order, each its own yes:
 
-- [ ] 18. Deploy; confirm both services are healthy.
-- [ ] 19. Install the add-on through Cloudways. Claude Code makes a
-  sign-in key pair on this Mac and gives Eric the public half (safe to
-  paste) with click-by-click steps for adding it in Cloudways. No
-  password or secret key is asked for in the chat. Eric makes the
-  SunnyDay key in Settings and pastes it into the add-on himself.
+- [x] 18. Deploy; confirm both services are healthy. Done Nov 28, 2026.
+- [x] 19. Install the add-on. Done Nov 28, 2026, by Eric through the
+  WordPress Plugins screen (Upload Plugin, version 1.1.0), not through
+  Cloudways: no access to the site or server was needed, and no key
+  pair was made. Eric made the SunnyDay key in Settings and pasted it
+  in himself; forms 3 to 6 are ticked; the settings page says Connected.
 - [ ] 20. Eric submits the four "Test" forms. Then Claude Code removes
   the test leads from SunnyDay and gives Eric the steps to clear the
   test entries in Fluent Forms. Since "Not a lead" no longer deletes,
