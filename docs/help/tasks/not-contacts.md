@@ -79,4 +79,4 @@ some mail.
 - [The Contacts screen](../screens/contacts.md)
 - [Build my list](build-my-list.md)
 - [Search your contacts](search.md)
-- [New leads](../new-leads.md)
+- [New lead alerts and "Not a lead"](new-lead-alerts.md)

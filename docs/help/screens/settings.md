@@ -2,7 +2,7 @@
 title: The Settings screen
 screen: Settings
 kind: screen
-build: 2 and 4
+build: 2, 4 and 5
 updated: 2026-11-28
 ---
 
@@ -87,5 +87,5 @@ website's forms is done here in Settings, under **Your website**.
 - [Connect a second mailbox](../tasks/connect-a-second-mailbox.md)
 - [Reconnect a mailbox](../tasks/reconnect-a-mailbox.md)
 - [Disconnect a mailbox](../tasks/disconnect-a-mailbox.md)
-- [Your website and the SunnyDay add-on](../website-add-on.md)
+- [Connect your website](../tasks/connect-your-website.md)
 - [The AI spending limit](../tasks/ai-spending-limit.md)

@@ -2,7 +2,7 @@
 title: Getting started
 screen: Every screen
 kind: task
-build: 1 to 4
+build: 1 to 5
 updated: 2026-11-28
 ---
 

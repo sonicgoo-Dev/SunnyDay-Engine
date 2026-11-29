@@ -102,5 +102,5 @@ they are at now. It does not ask first.
 
 - [The Contacts screen](../screens/contacts.md)
 - [Add a contact by hand](add-a-contact.md)
-- [New leads](../new-leads.md)
+- [New lead alerts and "Not a lead"](new-lead-alerts.md)
 - [Put someone away and bring them back](put-away-and-bring-back.md)

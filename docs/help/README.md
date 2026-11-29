@@ -51,9 +51,9 @@ Build my list:
 - [New details for people you already have](tasks/new-details.md): add a phone, email or address that was found for them.
 - [Not contacts](tasks/not-contacts.md): see who was left out, and move someone back.
 
-New leads (Build 5):
+New leads:
 
-- **New lead alerts and "Not a lead"**: page still to come in this layout, as `tasks/new-lead-alerts.md`. It is written with Build 5. Until then, the Build 5 page is [New leads](new-leads.md).
+- [New lead alerts and "Not a lead"](tasks/new-lead-alerts.md): answer a new inquiry or a website form, and undo a mistake.
 
 ## Settings
 
@@ -67,9 +67,9 @@ Mail:
 - [Reconnect a mailbox](tasks/reconnect-a-mailbox.md): fix a mailbox that says "Needs reconnecting".
 - [Disconnect a mailbox](tasks/disconnect-a-mailbox.md): stop SunnyDay reading a mailbox.
 
-Your website (Build 5):
+Your website:
 
-- **Connect your website**: page still to come in this layout, as `tasks/connect-your-website.md`. It is written with Build 5. Until then, the Build 5 page is [Your website and the SunnyDay add-on](website-add-on.md).
+- [Connect your website](tasks/connect-your-website.md): send your website's forms to SunnyDay as new leads.
 
 AI spending:
 
@@ -85,7 +85,7 @@ Nothing can be done on them today, so there is no help page for them.
 - **Deals**
 - **Notes**
 - **Money**
-- **Website** (connecting your website's forms is done in **Settings**, not on this screen)
+- **Website** (connecting your website's forms is done in **Settings**; see [Connect your website](tasks/connect-your-website.md))
 - **Agents**
 
 ## Not in SunnyDay yet

@@ -89,4 +89,4 @@ and look for new leads.
 
 - [The Settings screen](../screens/settings.md)
 - [Build my list](build-my-list.md)
-- [New leads](../new-leads.md)
+- [New lead alerts and "Not a lead"](new-lead-alerts.md)

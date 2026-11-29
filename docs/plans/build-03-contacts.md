@@ -59,7 +59,7 @@ screen. Phone width, light and dark. No AI in this build.
   width in light and dark with made-up people on a local database; the
   "Done when" run through by hand.
 - [x] 8. **Fresh reviewer**; fix what it finds.
-- [x] 9. Help page (`docs/help/contacts.md`), `CLAUDE.md` (plans now in
+- [x] 9. Help page (`docs/help/screens/contacts.md`), `CLAUDE.md` (plans now in
   `docs/plan/`; the contacts section).
 - [x] 10. **Show Eric**, and stop. Live Nov 18, 2026. Eric's phone check
   found the address on the card used a plain email link; fixed the same

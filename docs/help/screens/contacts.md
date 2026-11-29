@@ -2,7 +2,7 @@
 title: The Contacts screen
 screen: Contacts
 kind: screen
-build: 3 and 4
+build: 3, 4 and 5
 updated: 2026-11-28
 ---
 
@@ -131,4 +131,4 @@ Not today. You can put them away, which hides them and deletes nothing.
 - [Your own fields](../tasks/your-own-fields.md)
 - [Put someone away and bring them back](../tasks/put-away-and-bring-back.md)
 - [Build my list](../tasks/build-my-list.md)
-- [New leads](../new-leads.md)
+- [New lead alerts and "Not a lead"](../tasks/new-lead-alerts.md)

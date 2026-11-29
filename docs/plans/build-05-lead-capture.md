@@ -193,8 +193,8 @@ In `ws`, each behind the wall in the same change:
   per message worked out from the made-up run.
 - [x] 15. **Fresh reviewer**; fix what it finds. (Two readers: one for
   the app, one for the WordPress add-on.)
-- [x] 16. Help pages: `docs/help/new-leads.md`, and
-  `docs/help/website-add-on.md` with a line on page caches (a site
+- [x] 16. Help pages: `docs/help/tasks/new-lead-alerts.md`, and
+  `docs/help/tasks/connect-your-website.md` with a line on page caches (a site
   behind a page cache can show visitors an old copy of a form page; the
   add-on does not mind, but a form plugin's own token-based spam
   protection can then block every visitor, as happened on the first

@@ -72,4 +72,4 @@ Yes. Their story shows "Put away" and "Brought back".
 - [The Contacts screen](../screens/contacts.md)
 - [Search your contacts](search.md)
 - [Move a stage](move-a-stage.md)
-- [New leads](../new-leads.md)
+- [New lead alerts and "Not a lead"](new-lead-alerts.md)
