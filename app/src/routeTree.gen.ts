@@ -22,6 +22,7 @@ import { Route as InFrameDealsRouteImport } from './routes/_in/_frame/deals'
 import { Route as InFrameMoneyRouteImport } from './routes/_in/_frame/money'
 import { Route as InFrameNotesRouteImport } from './routes/_in/_frame/notes'
 import { Route as InFrameSettingsRouteImport } from './routes/_in/_frame/settings'
+import { Route as InFrameSupportRouteImport } from './routes/_in/_frame/support'
 import { Route as InFrameWebsiteRouteImport } from './routes/_in/_frame/website'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiFormsFluentRouteImport } from './routes/api/forms/fluent'
@@ -94,6 +95,11 @@ const InFrameSettingsRoute = InFrameSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => InFrameRoute,
 } as any)
+const InFrameSupportRoute = InFrameSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => InFrameRoute,
+} as any)
 const InFrameWebsiteRoute = InFrameWebsiteRouteImport.update({
   id: '/website',
   path: '/website',
@@ -148,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/money': typeof InFrameMoneyRoute
   '/notes': typeof InFrameNotesRoute
   '/settings': typeof InFrameSettingsRoute
+  '/support': typeof InFrameSupportRoute
   '/website': typeof InFrameWebsiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/forms/fluent': typeof ApiFormsFluentRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/money': typeof InFrameMoneyRoute
   '/notes': typeof InFrameNotesRoute
   '/settings': typeof InFrameSettingsRoute
+  '/support': typeof InFrameSupportRoute
   '/website': typeof InFrameWebsiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/forms/fluent': typeof ApiFormsFluentRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/_in/_frame/money': typeof InFrameMoneyRoute
   '/_in/_frame/notes': typeof InFrameNotesRoute
   '/_in/_frame/settings': typeof InFrameSettingsRoute
+  '/_in/_frame/support': typeof InFrameSupportRoute
   '/_in/_frame/website': typeof InFrameWebsiteRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/forms/fluent': typeof ApiFormsFluentRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/money'
     | '/notes'
     | '/settings'
+    | '/support'
     | '/website'
     | '/api/auth/$'
     | '/api/forms/fluent'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/money'
     | '/notes'
     | '/settings'
+    | '/support'
     | '/website'
     | '/api/auth/$'
     | '/api/forms/fluent'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/_in/_frame/money'
     | '/_in/_frame/notes'
     | '/_in/_frame/settings'
+    | '/_in/_frame/support'
     | '/_in/_frame/website'
     | '/api/auth/$'
     | '/api/forms/fluent'
@@ -374,6 +386,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InFrameSettingsRouteImport
       parentRoute: typeof InFrameRoute
     }
+    '/_in/_frame/support': {
+      id: '/_in/_frame/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof InFrameSupportRouteImport
+      parentRoute: typeof InFrameRoute
+    }
     '/_in/_frame/website': {
       id: '/_in/_frame/website'
       path: '/website'
@@ -441,6 +460,7 @@ interface InFrameRouteChildren {
   InFrameMoneyRoute: typeof InFrameMoneyRoute
   InFrameNotesRoute: typeof InFrameNotesRoute
   InFrameSettingsRoute: typeof InFrameSettingsRoute
+  InFrameSupportRoute: typeof InFrameSupportRoute
   InFrameWebsiteRoute: typeof InFrameWebsiteRoute
   InFrameIndexRoute: typeof InFrameIndexRoute
   InFrameContactsContactIdRoute: typeof InFrameContactsContactIdRoute
@@ -456,6 +476,7 @@ const InFrameRouteChildren: InFrameRouteChildren = {
   InFrameMoneyRoute: InFrameMoneyRoute,
   InFrameNotesRoute: InFrameNotesRoute,
   InFrameSettingsRoute: InFrameSettingsRoute,
+  InFrameSupportRoute: InFrameSupportRoute,
   InFrameWebsiteRoute: InFrameWebsiteRoute,
   InFrameIndexRoute: InFrameIndexRoute,
   InFrameContactsContactIdRoute: InFrameContactsContactIdRoute,

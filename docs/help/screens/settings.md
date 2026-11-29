@@ -82,6 +82,7 @@ website's forms is done here in Settings, under **Your website**.
 ## Related
 
 - [Help index](../README.md)
+- [Ask the SunnyDay Guide for help](../tasks/ask-for-help.md)
 - [Connect Gmail](../tasks/connect-gmail.md)
 - [Include your Google Contacts](../tasks/include-google-contacts.md)
 - [Connect a second mailbox](../tasks/connect-a-second-mailbox.md)

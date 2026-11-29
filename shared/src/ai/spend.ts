@@ -1,7 +1,7 @@
 // Rule 8: every workspace has its own monthly AI spending limit. Every AI
 // call goes through withAiBudget: it refuses before spending when the
 // month's limit is reached, and records what the call cost afterwards.
-import { and, eq, gte, sql } from 'drizzle-orm'
+import { and, eq, gte, ne, sql } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { aiSpend, setting } from '../db/schema/index.js'
 import { inWorkspace } from '../db/workspace.js'
@@ -31,10 +31,48 @@ export async function aiBudget(db: Db, workspaceId: string, now = new Date()): P
     const [sum] = await tx
       .select({ micros: sql<string>`coalesce(sum(${aiSpend.micros}), 0)` })
       .from(aiSpend)
-      .where(and(eq(aiSpend.workspaceId, workspaceId), gte(aiSpend.spentAt, monthStart(now))))
+      // The Guide's answers are counted apart (its own allowance, below), so help never eats into her limit.
+      .where(and(eq(aiSpend.workspaceId, workspaceId), ne(aiSpend.agent, GUIDE_AGENT), gte(aiSpend.spentAt, monthStart(now))))
     const spentCents = Number(sum?.micros ?? 0) / MICROS_PER_CENT
     return { limitCents, spentCents, paused: spentCents >= limitCents }
   })
+}
+
+// ---- The SunnyDay Guide's own allowance (Build 5b) -----------------------------
+//
+// Help must go on answering when the monthly limit is reached, or is set
+// to $0. So the Guide has a small allowance of its own per workspace, the
+// same for everyone and not hers to set, counted apart from her limit.
+
+export const GUIDE_AGENT = 'guide'
+/** Two dollars a month per workspace: several hundred answers on the cheap model. */
+export const GUIDE_ALLOWANCE_CENTS = 200
+
+export class GuideRestingError extends Error {
+  constructor() {
+    super('The Guide has used its allowance for this month.')
+    this.name = 'GuideRestingError'
+  }
+}
+
+export async function guideAllowance(db: Db, workspaceId: string, now = new Date()): Promise<{ limitCents: number; spentCents: number; used: boolean }> {
+  return inWorkspace(db, workspaceId, async (tx) => {
+    const [sum] = await tx
+      .select({ micros: sql<string>`coalesce(sum(${aiSpend.micros}), 0)` })
+      .from(aiSpend)
+      .where(and(eq(aiSpend.workspaceId, workspaceId), eq(aiSpend.agent, GUIDE_AGENT), gte(aiSpend.spentAt, monthStart(now))))
+    const spentCents = Number(sum?.micros ?? 0) / MICROS_PER_CENT
+    return { limitCents: GUIDE_ALLOWANCE_CENTS, spentCents, used: spentCents >= GUIDE_ALLOWANCE_CENTS }
+  })
+}
+
+/** Runs one Guide answer inside the Guide's own allowance. Throws GuideRestingError, before calling, when it is used up. */
+export async function withGuideAllowance<T>(db: Db, workspaceId: string, call: () => Promise<{ result: T; costDollars: number }>): Promise<T> {
+  if ((await guideAllowance(db, workspaceId)).used) throw new GuideRestingError()
+  const { result, costDollars } = await call()
+  const micros = Math.max(0, Math.round(costDollars * 100 * MICROS_PER_CENT))
+  await inWorkspace(db, workspaceId, (tx) => tx.insert(aiSpend).values({ workspaceId, agent: GUIDE_AGENT, micros }))
+  return result
 }
 
 /** Sets the monthly limit in whole cents, between $0 (agents off) and $200. */

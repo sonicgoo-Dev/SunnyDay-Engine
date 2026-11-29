@@ -2,7 +2,7 @@
 title: Getting started
 screen: Every screen
 kind: task
-build: 1 to 5
+build: 1 to 5b
 updated: 2026-11-28
 ---
 
@@ -32,6 +32,7 @@ work today happens on **Contacts** and **Settings**.
 1. Tap **Menu** at the top right. The nine screens are listed.
 2. Tap a screen's name to open it. Tap **Close** to leave the menu.
 3. The **Add** button, beside **Menu**, adds a person from any screen.
+4. The **Help** button, at the bottom right of every screen, answers "how do I" questions in steps.
 
 **3. Connect your Gmail**
 
@@ -134,3 +135,4 @@ Tap **Menu**. At the bottom, tap **Auto**, **Light** or **Dark**.
 - [Build my list](tasks/build-my-list.md)
 - [Add a contact by hand](tasks/add-a-contact.md)
 - [Put SunnyDay on your phone's home screen](tasks/add-to-home-screen.md)
+- [Ask the SunnyDay Guide for help](tasks/ask-for-help.md)

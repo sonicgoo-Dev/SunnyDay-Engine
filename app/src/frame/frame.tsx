@@ -5,13 +5,14 @@ import { IconMenu2, IconPlus, IconX } from '@tabler/icons-react'
 import { Link, useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { Guide } from '@/guide/guide-panel'
 import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { SCREENS } from './screens'
 import { ThemeSwitch } from './theme-switch'
 import { Wordmark } from './wordmark'
 
-export type Who = { name: string; workspaceName: string }
+export type Who = { name: string; workspaceName: string; support?: boolean }
 
 export function Frame({ me, children }: { me: Who; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -52,7 +53,11 @@ export function Frame({ me, children }: { me: Who; children: ReactNode }) {
         </div>
       )}
 
-      <main className="min-w-0 flex-1">{children}</main>
+      {/* Room at the foot, so the Help button never sits on top of a page's last line. */}
+      <main className="min-w-0 flex-1 pb-20">{children}</main>
+
+      {/* Help, on every screen: the SunnyDay Guide opens over whatever is showing. */}
+      <Guide pathname={pathname} />
     </div>
   )
 }
@@ -88,6 +93,11 @@ function Menu({ me, pathname, phone = false }: { me: Who; pathname: string; phon
       </nav>
       <div className="flex flex-col gap-3 border-t px-4 py-4 text-xs text-muted-foreground">
         <ThemeSwitch />
+        {me.support && (
+          <Link to="/support" className="self-start font-semibold text-primary underline underline-offset-2">
+            Questions sent to support
+          </Link>
+        )}
         <SignOut name={me.name} />
       </div>
     </>

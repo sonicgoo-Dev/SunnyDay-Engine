@@ -120,6 +120,7 @@ Not today. You can put them away, which hides them and deletes nothing.
 ## Related
 
 - [Help index](../README.md)
+- [Ask the SunnyDay Guide for help](../tasks/ask-for-help.md)
 - [Add a contact by hand](../tasks/add-a-contact.md)
 - [Add a business contact](../tasks/add-a-business-contact.md)
 - [Search your contacts](../tasks/search.md)

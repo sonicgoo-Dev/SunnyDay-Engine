@@ -57,6 +57,11 @@ Two things today:
   costs a tiny amount to look at. Newsletters and automatic mail are
   set aside without cost.
 
+### Does the Help button use it?
+
+No. The SunnyDay Guide has a small allowance of its own. Help keeps
+answering at the limit, and when the limit is 0.
+
 ### What happens at the limit?
 
 The AI pauses, and Settings says so. Nothing is lost. Build my list

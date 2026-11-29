@@ -22,6 +22,7 @@ describe it.
 - [Sign in and sign out](tasks/sign-in.md): get in with your invited Google account, and sign out again.
 - [Put SunnyDay on your phone's home screen](tasks/add-to-home-screen.md): give it its own icon, like an app.
 - [Switch between light and dark](tasks/light-or-dark.md): choose how the screens look.
+- [Ask the SunnyDay Guide for help](tasks/ask-for-help.md): tap Help on any screen and ask how to do something.
 
 ## Contacts
 
@@ -101,6 +102,8 @@ So that nobody is told how to do something that cannot be done:
 - A field you added yourself cannot be renamed or removed.
 - Your contacts cannot be exported from SunnyDay.
 - You cannot invite another person from inside SunnyDay.
+- The SunnyDay Guide cannot answer questions about your own contacts,
+  leads, mail or notes. It answers how-to questions only.
 - Two pages for the same person cannot be merged into one. Put one of
   them away instead.
 - Contacts cannot be brought in from a spreadsheet or from another

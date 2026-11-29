@@ -17,6 +17,13 @@ const schema = z.object({
   // Seals each mailbox connection. Empty = mail connections are not switched
   // on yet; the app still starts and Settings says so.
   CONNECTION_KEY: z.string().default('').refine((v) => v === '' || v.length >= 32, 'must be at least 32 characters'),
+  // The SunnyDay Guide (Build 5b) answers while she waits, so the app asks
+  // Claude itself. Empty = Help says it is not switched on yet. The app
+  // uses this key for the Guide and nothing else.
+  ANTHROPIC_API_KEY: z.string().default(''),
+  // The one sign-in that may open the support page (Build 5b), where the
+  // questions people chose to send are read. Empty = nobody can open it.
+  SUPPORT_EMAIL: z.string().default('').refine((v) => v === '' || z.string().email().safeParse(v.trim()).success, 'must be an email address'),
 })
 
 export type Settings = z.infer<typeof schema>

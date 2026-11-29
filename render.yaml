@@ -40,6 +40,12 @@ services:
         sync: false
       - key: CONNECTION_KEY
         sync: false
+      # Build 5b: lets the SunnyDay Guide answer. The app uses it for the Guide only.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Build 5b: the one sign-in that may open the support page.
+      - key: SUPPORT_EMAIL
+        sync: false
 
   # Works through the job list (Build 2: reading connected mailboxes; Build 4:
   # List Builder; Build 5: lead capture's looks and website forms).
@@ -65,7 +71,7 @@ services:
         sync: false
       - key: SENTRY_DSN
         sync: false
-      # Build 4: lets List Builder ask Claude. The worker only, never the app.
+      # Build 4: lets List Builder ask Claude.
       - key: ANTHROPIC_API_KEY
         sync: false
       # Build 5: "on" lets the Lead Spotter look at new mail. Typed in by hand, on Eric's go-ahead.

@@ -535,3 +535,29 @@ export const leadLesson = wsSchema.table(
   },
   (t) => [uniqueIndex('lead_lesson_once').on(t.workspaceId, t.address)],
 )
+
+// ---- The SunnyDay Guide (Build 5b) -------------------------------------------
+
+/**
+ * A question she chose to send to support: she tapped "Send to support",
+ * or No under "Did this help?". Nothing else is ever saved from the Guide,
+ * and never the conversation. Her words, so it lives behind the wall like
+ * everything else of hers; the support page reads it one workspace at a
+ * time (the one named exception beside rule 1).
+ */
+export const guideQuestion = wsSchema.table(
+  'guide_question',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    question: text('question').notNull(),
+    /** The screen she was on: "Contacts", "Settings", or "SunnyDay" when it was none of the nine. Never which person. */
+    screen: text('screen').notNull(),
+    /** "support" or "not_helpful". */
+    reason: text('reason').notNull(),
+    /** What the Guide had said, in kind: "answer", "no_answer", and so on. Never its words. */
+    said: text('said').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('guide_question_when').on(t.workspaceId, t.createdAt)],
+)

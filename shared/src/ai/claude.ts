@@ -9,6 +9,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
+import { GUIDE_SCREENS, type GuideRaw, type GuideScreen } from '../guide/rules.js'
 
 /** The cheap model does all of List Builder (decision 4, Eric, Nov 18, 2026). */
 export const LIST_BUILDER_MODEL = 'claude-haiku-5-5'
@@ -231,5 +232,89 @@ export function readSpot(stopReason: string | null, content: ReadonlyArray<{ typ
     return parsed.success ? parsed.data : NOT_SURE
   } catch {
     return NOT_SURE
+  }
+}
+
+// ---- The SunnyDay Guide (Build 5b) ---------------------------------------------
+//
+// The third question asked here: "how does she do this in SunnyDay?" The
+// same cheap model. What is sent is her question, the name of the screen
+// she is on, and the help folder. Nothing of hers: GuideInput has no place
+// to put a contact, a message or a note. It only proposes: what it returns
+// passes holdToTheHelp (guide/rules.ts) before she sees it.
+
+export const GUIDE_MODEL = LIST_BUILDER_MODEL
+
+export type GuideInput = {
+  question: string
+  /** The screen she is on, by its name on the menu, or null when she is on none of the nine. */
+  screen: GuideScreen | null
+  /** The part of it she has open: "the Contacts screen", "a person's page". Never which person. */
+  place: string
+  /** The Guide's job and its examples, in plain English (agents/guide/). */
+  job: string
+  /** The help folder. The only thing it answers from. */
+  pages: ReadonlyArray<{ path: string; text: string }>
+}
+
+export const guideOutput = z.object({
+  said: z.enum(['answer', 'no_answer', 'not_available', 'advice']).describe('answer: the help pages answer it. no_answer: they do not cover it. not_available: the pages say it cannot be done yet. advice: legal, tax, lending or pricing advice was asked for.'),
+  intro: z.string().describe('For an answer: one short opening sentence, or an empty string. Otherwise an empty string.'),
+  steps: z.array(z.string()).describe('For an answer: the steps in order, one action each, without numbers, button names in **bold** exactly as the page has them. Otherwise an empty list.'),
+  page: z.string().nullable().describe('For an answer: the path of the help page it came from, exactly as given, for example tasks/search.md. Otherwise null.'),
+  screen: z.enum(GUIDE_SCREENS).nullable().describe('For an answer: the screen the answer is about. Otherwise null.'),
+})
+export type GuideAsker = (input: GuideInput) => Promise<{ result: GuideRaw; costDollars: number }>
+
+/** The reply when the AI could not or would not say: she is told there is no answer yet, and can send the question to support. */
+export const NO_GUIDE_ANSWER: GuideRaw = { said: 'no_answer', intro: '', steps: [], page: null, screen: null }
+
+/** The help folder as it is handed over: each page under its own path. The same text for every question, so it is paid for in full only now and then. */
+export const guideLibrary = (pages: GuideInput['pages']): string => ['<help_pages>', ...pages.map((p) => `<page path="${p.path}">\n${p.text}\n</page>`), '</help_pages>'].join('\n\n')
+
+/** What is sent for one question: where she is, and what she asked. */
+export function guidePrompt(input: Pick<GuideInput, 'question' | 'screen' | 'place'>): string {
+  return [`<where>She is on ${input.screen ? `the ${input.screen} screen (${input.place})` : 'a page that is not one of the nine screens'}.</where>`, '<question>', input.question, '</question>'].join('\n')
+}
+
+/** The real thing: one request to Claude for one question. Made only when a key is set in the host's settings. */
+export function claudeGuide(apiKey: string): GuideAsker {
+  // She is waiting with the panel open: one try again at most, and a short wait.
+  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 30_000 })
+  return async (input) => {
+    let response
+    try {
+      response = await client.messages.create({
+        model: GUIDE_MODEL,
+        max_tokens: 1200,
+        system: [
+          { type: 'text', text: input.job },
+          { type: 'text', text: guideLibrary(input.pages), cache_control: { type: 'ephemeral' } },
+        ],
+        messages: [{ role: 'user', content: guidePrompt(input) }],
+        output_config: { effort: 'low', format: zodOutputFormat(guideOutput) },
+      })
+    } catch (err) {
+      // Turned down because of what the question holds: trying again cannot help and nothing was charged.
+      if (err instanceof Anthropic.APIError && (err.status === 413 || (err.status === 400 && !/credit|billing|balance/i.test(err.message)))) return { result: NO_GUIDE_ANSWER, costDollars: 0 }
+      throw err
+    }
+    const u = response.usage
+    const costDollars =
+      (u.input_tokens * PRICE.input + u.output_tokens * PRICE.output + (u.cache_read_input_tokens ?? 0) * PRICE.cacheRead + (u.cache_creation_input_tokens ?? 0) * PRICE.cacheWrite) / 1_000_000
+    return { result: readGuide(response.stop_reason, response.content), costDollars }
+  }
+}
+
+/** The reply in the agreed shape. Declined, cut short, or not in that shape: paid for all the same, and she is told there is no answer yet. */
+export function readGuide(stopReason: string | null, content: ReadonlyArray<{ type: string; text?: string }>): GuideRaw {
+  if (stopReason !== 'end_turn') return NO_GUIDE_ANSWER
+  const text = content.find((b) => b.type === 'text')?.text
+  if (!text) return NO_GUIDE_ANSWER
+  try {
+    const parsed = guideOutput.safeParse(JSON.parse(text))
+    return parsed.success ? parsed.data : NO_GUIDE_ANSWER
+  } catch {
+    return NO_GUIDE_ANSWER
   }
 }

@@ -21,6 +21,8 @@ const settings: Settings = {
   FIRST_INVITES: '',
   SENTRY_DSN: '',
   CONNECTION_KEY: '',
+  ANTHROPIC_API_KEY: '',
+  SUPPORT_EMAIL: '',
 }
 const auth = createSignIn(db, settings)
 const adapter = async () => (await auth.$context).internalAdapter

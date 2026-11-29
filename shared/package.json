@@ -24,7 +24,8 @@
     "migrate": "node dist/scripts/migrate.js",
     "invite": "node dist/scripts/invite.js",
     "uninvite": "node dist/scripts/uninvite.js",
-    "duplicates": "node dist/scripts/duplicates.js"
+    "duplicates": "node dist/scripts/duplicates.js",
+    "guide:try": "node dist/scripts/guide-try.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",

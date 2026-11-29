@@ -37,6 +37,13 @@ SunnyDay (`sunnyday-web`, `sunnyday-ios`) is reference only.
    `inWorkspace(db, workspaceId, fn)`. The app refuses to start as a
    database user that can bypass the wall. A new `ws` table without the
    wall fails a test.
+   One named exception (Eric, Nov 28, 2026, Build 5b): the support page
+   (`/support`) shows the questions people chose to send from the
+   SunnyDay Guide, from every workspace, to one sign-in only
+   (`SUPPORT_EMAIL`). It reads `ws.guide_question` and nothing else, one
+   workspace at a time through `inWorkspace`; the wall is never switched
+   off. `app/test/guide.test.ts` proves no other sign-in can open it.
+   A second screen that reads across workspaces is Eric's decision.
 2. **Nothing reaches a client without the agent's approval.** Helpers
    (assistant, transaction coordinator) may edit; only the agent sends.
 3. **Mail goes out only from the agent's main mailbox.** Other mailboxes
@@ -76,7 +83,7 @@ Hosted on Render. `.npmrc` sets `legacy-peer-deps=true`; keep it.
 shared/   settings check, database schema and table changes, the wall, the invited list
 app/      the screens and sign-in (TanStack Start)
 worker/   the background worker: works through the job list, a fair turn per workspace
-agents/   one folder per AI agent (later builds)
+agents/   one folder per AI agent: its job in plain English, what it may read, good and bad examples (`guide/`, Build 5b)
 voice/    how each agent sounds (later builds; never committed with client text)
 wordpress/ the SunnyDay add-on for an agent's WordPress site (Build 5; PHP, shares no code with the rest)
 docs/     briefs/, plans/, help/ (the pages the in-app Guide reads)
@@ -184,8 +191,9 @@ State the server keeps (database pool, ready flag) hangs off one
   default is "Don't remember".
 - **The one file that calls Claude** is `shared/src/ai/claude.ts`
   (`claude-haiku-5-5`). Callers wrap it in `withAiBudget`; a test fails
-  any other import. `ANTHROPIC_API_KEY` is set on the worker only; with
-  none, a run reads and sorts, then pauses and says so.
+  any other import. `ANTHROPIC_API_KEY` is set on the worker (and, from
+  Build 5b, on the app for the Guide alone); with none on the worker, a
+  run reads and sorts, then pauses and says so.
 - **At the limit** a run pauses, keeps everything, and carries on from
   where it stopped; nobody is paid for twice.
 - **Google Contacts** are read with a read-only permission
@@ -286,6 +294,46 @@ State the server keeps (database pool, ready flag) hangs off one
   `form_submission`, `lead_alert`, `lead_check`, `lead_lesson`; and
   `mail_message.bulk` and `lead_seen`.
 
+## The SunnyDay Guide, first version (Build 5b)
+
+- **Where it lives**: `agents/guide/` (`job.md` is the text the AI is
+  given, `may-read.md`, `examples.md`), `shared/src/guide/` (`rules.ts`
+  browser-safe, `questions.ts`), the Guide's question in
+  `shared/src/ai/claude.ts`, `app/src/guide/`, `app/src/support/`.
+- **It answers from `docs/help/` only.** The pages and `agents/guide/`
+  are packed into the server at build (`help.server.ts`,
+  `import.meta.glob`), never sent to the browser. The whole folder goes
+  with every question; there is no search step to pick the wrong pages.
+- **What the AI is handed**: her question, the name of the screen she is
+  on, the help folder. `GuideInput` has no place for anything of hers,
+  and the address is reduced to its shape (`whereIs`), so which person's
+  page it was never leaves the browser. Tests hold both, and hold the
+  Guide's files to a short list of what they may bring in.
+- **It only proposes.** `holdToTheHelp` decides: an answer stands only if
+  it names a real help page and every **bold** button name in it appears
+  in the help folder. Otherwise: "I don't have an answer for that yet".
+  That sentence, "That isn't available yet" and the no-advice sentence
+  are the app's own words, never the AI's.
+- **It never acts.** "Take me there" opens one of the screens that has a
+  screen page, and taps nothing.
+- **Its own allowance** (`withGuideAllowance`, $2 a month a workspace,
+  not hers to set). Spending by the agent `guide` is not counted in
+  `aiBudget`, so the monthly limit, even $0, never switches off help.
+- **The app holds `ANTHROPIC_API_KEY` too**, for the Guide and nothing
+  else, because she is waiting for the answer. Empty: Help says it is
+  not switched on. Each question stands alone; none is sent with another.
+- **Nothing is kept** but a question she chose to send: "Send to
+  support", or No under "Did this help?" (`ws.guide_question`: the
+  question, the screen, the reason, the date). The conversation lives in
+  the open panel only; Close clears it. Her words are never logged.
+- **The support page** is the one named exception beside rule 1.
+  `SUPPORT_EMAIL` empty means nobody can open it.
+- **Real answers are tried with `npm run guide:try`**, by a person: it
+  spends a few cents, so no test ever runs it.
+- Not in this build (Build 21): the guided setup, questions about her
+  own workspace, "why did this happen?", the release check, the weekly
+  email of unanswered questions.
+
 ## Screens
 
 Nine, in this order: Today, Approvals, Contacts, Deals, Notes, Money,
@@ -319,6 +367,7 @@ npm run db:generate  # after changing shared/src/db/schema
 npm run invite -- someone@example.com
 npm run uninvite -- someone@example.com   # takes it away and signs them out
 npm run duplicates   # counts people in Contacts more than once; numbers only, changes nothing
+npm run guide:try    # asks the Guide a set of questions with the real AI; spends a few cents, needs ANTHROPIC_API_KEY for that run
 ```
 
 ## The build routine

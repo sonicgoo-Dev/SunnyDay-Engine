@@ -7,6 +7,7 @@
 import { redirect } from '@tanstack/react-router'
 import { createMiddleware, createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
+import { isSupport } from '@/support/support.server'
 import { signedIn } from './auth.server'
 
 export const signedInOnly = createMiddleware({ type: 'function' }).server(async ({ next }) => {
@@ -18,4 +19,5 @@ export const signedInOnly = createMiddleware({ type: 'function' }).server(async 
 /** Who is signed in. Pages call it before they show anything. Only what the screen needs. */
 export const getMe = createServerFn({ method: 'GET' })
   .middleware([signedInOnly])
-  .handler(({ context }) => ({ name: context.me.name, workspaceName: context.me.workspaceName, role: context.me.role }))
+  // "support" only says whether to show the support page's link. The page itself checks again on the server.
+  .handler(({ context }) => ({ name: context.me.name, workspaceName: context.me.workspaceName, role: context.me.role, support: isSupport(context.me) }))
