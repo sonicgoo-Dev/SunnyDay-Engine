@@ -218,7 +218,9 @@ After Eric's go-ahead, in this order, each its own yes:
 - [x] 21. Lead Spotter switched on for the first tester's real mail:
   `LEAD_CAPTURE=on` set by Eric on the worker, 6:47 PM Pacific,
   Nov 28, 2026. The worker's start-up line confirmed it.
-- [ ] 22. Tracker ticked when the "Done when" passes.
+- [x] 22. Tracker ticked Nov 28, 2026, on Eric's word: four "Done
+  when" lines tried live and passed, three left as watch items (in the
+  tracker's Build 5 status).
 
 ## Review focus
 
@@ -552,3 +554,16 @@ Run by Eric in the Shell of `sunnyday-app`, count first: 6 test leads
 and 6 website forms, all in workspace 2, then removed. Contacts shows
 none of them and no alerts; the Build my list card is unchanged. He
 cleared the test entries in Fluent Forms himself.
+
+## A stranger's email, live (Nov 28, 2026)
+
+Tried by Eric: an email from an unknown address to her main mailbox
+became a "New lead" alert within about 6 to 10 minutes, the first real
+Lead Spotter call on real mail. After "Not a lead", a second email from
+the same sender raised no alert.
+
+"Not a lead" leaves the person at the closed stage "Not a lead" and the
+sender's address as a lesson. For a test sender neither should stay, so
+the clean-up command can also find a test lead made by email, only when
+asked with `--email` (a website lead and an email lead are never mixed
+up). Tested in `shared/test/test-leads.test.ts`.

@@ -5,6 +5,7 @@
 // code that takes a contact away, and it is held narrow on purpose:
 //  - only a name that starts with "Test ", given exactly;
 //  - only someone who came in through lead capture from a website form
+//    (or, asked for by name with the email door, from a test email)
 //    (never someone she added herself, or List Builder added, or a lead
 //    from an email), and not since linked to a List Builder card or a
 //    household;
@@ -19,8 +20,12 @@ export type TestLeadsRemoved = { people: number; submissions: number; notFound: 
 
 const tidy = (n: string) => n.replace(/\s+/g, ' ').trim()
 
-/** Counts the test leads of these names; with `really`, takes them away with everything of theirs. */
-export async function removeTestLeads(db: Db, workspaceId: string, names: string[], really: boolean): Promise<TestLeadsRemoved> {
+/**
+ * Counts the test leads of these names; with `really`, takes them away with everything of theirs.
+ * By default only leads made by a website form. A test lead made by a test email is found only
+ * when asked for by that door, so the two are never mixed up.
+ */
+export async function removeTestLeads(db: Db, workspaceId: string, names: string[], really: boolean, door: 'form' | 'email' = 'form'): Promise<TestLeadsRemoved> {
   const wanted = [...new Set(names.map(tidy))]
   if (wanted.length === 0) throw new Error('Give at least one name that starts with "Test ".')
   const wrong = wanted.filter((n) => !/^Test \S/.test(n))
@@ -33,9 +38,14 @@ export async function removeTestLeads(db: Db, workspaceId: string, names: string
         and(
           inArray(contact.fullName, wanted),
           sql`exists (select 1 from ${storyEvent} where ${storyEvent.contactId} = ${contact.id} and ${storyEvent.kind} = 'added' and ${storyEvent.body}->>'via' = 'lead_capture')`,
-          // Made by a website form (through the add-on or its notice), not by an email with a form later.
-          sql`exists (select 1 from ${leadAlert} where ${leadAlert.contactId} = ${contact.id} and ${leadAlert.what} = 'new' and ${leadAlert.door} in ('form', 'notice'))`,
-          sql`exists (select 1 from ${formSubmission} where ${formSubmission.contactId} = ${contact.id})`,
+          ...(door === 'email'
+            ? // Asked for by the email door: made as a new lead by an email, and by nothing else.
+              [sql`exists (select 1 from ${leadAlert} where ${leadAlert.contactId} = ${contact.id} and ${leadAlert.what} = 'new' and ${leadAlert.door} = 'email')`]
+            : [
+                // Made by a website form (through the add-on or its notice), not by an email with a form later.
+                sql`exists (select 1 from ${leadAlert} where ${leadAlert.contactId} = ${contact.id} and ${leadAlert.what} = 'new' and ${leadAlert.door} in ('form', 'notice'))`,
+                sql`exists (select 1 from ${formSubmission} where ${formSubmission.contactId} = ${contact.id})`,
+              ]),
           // Anyone since tied to something of hers is left alone: a List Builder card linked to them, or a household.
           sql`not exists (select 1 from ${listPerson} where ${listPerson.contactId} = ${contact.id})`,
           isNull(contact.householdId),

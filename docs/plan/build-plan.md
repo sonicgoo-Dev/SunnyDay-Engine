@@ -266,8 +266,7 @@ decision alone.
 ## Tracker
 
 Stage 1 is finished, and Builds 1 to 3 are live and confirmed (Nov 18,
-2026). Build 4 was ticked on Nov 28, 2026. Build 5 is next; its brief is
-approved. A build is ticked only when its "Done when" test has passed
+2026). Builds 4 and 5 were ticked on Nov 28, 2026. Build 6 is next. A build is ticked only when its "Done when" test has passed
 and its help pages are written.
 
 - [x] 1. Skeleton and sign-in (live Nov 17, 2026)
@@ -278,7 +277,9 @@ and its help pages are written.
 - [x] 4. List Builder: ticked Nov 28, 2026; the first tester confirmed
   her current clients are in Contacts after her first sittings on the
   last 12 months.
-- [ ] 5. Lead capture
+- [x] 5. Lead capture: ticked Nov 28, 2026; live on the first tester's
+  site and mail. Three "Done when" lines are watch items for her
+  daily-use weeks (see the Build 5 status below).
 - [ ] 6. Notes, Today and the morning email
 - [ ] Gate A: the first tester uses it daily
 - [ ] 7. Voice Reader and the voice note
@@ -316,20 +317,34 @@ She is still sorting the older cards.
 [brief here](https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ). Build
 4 is ticked, so the build can start.
 
-**Build 5 status (Nov 28, 2026):** live. The add-on (version 1.1.0) is
-installed on the first tester's site through the WordPress Plugins
-screen, connected, and sending her four lead forms. The Lead Spotter
-was switched on for her mail at 6:47 PM Pacific. Tried on the live site
-by Eric and passed: each of the four forms became a lead within a
-minute with its answers on the page; with a form's tick off, its notice
-email alone made the lead; and one submission through both doors stayed
-one lead. The six test leads were removed afterwards. Not yet tried on
-the live system, proven by the tests only: the other lines of the
-"Done when" (a stranger's email becomes a lead and a newsletter does
-not; an email from someone with a waiting card raises nothing; a form
-from someone already known raises "Website form from [name]"; "Not a
-lead" teaches the address). The tick waits for those, or for Eric's
-word.
+**Build 5 status (Nov 28, 2026):** ticked and live. The add-on
+(version 1.1.0) is installed on the first tester's site through the
+WordPress Plugins screen, connected, and sending her four lead forms.
+The Lead Spotter was switched on for her mail at 6:47 PM Pacific.
+
+Tried on the live system by Eric and passed:
+
+- each of the four forms became a lead within a minute, with its
+  answers on the page;
+- with a form's tick off, its notice email alone made the lead, and one
+  submission through both doors stayed one lead;
+- a stranger's email to her main mailbox became a "New lead" alert
+  within about 6 to 10 minutes, using the real AI;
+- after "Not a lead" on that alert, a second email from the same sender
+  raised no alert.
+
+Three lines pass in the automated tests and are left to real use during
+her daily-use weeks. Watch items, each to be confirmed the first time
+it happens:
+
+- a supplier newsletter does not become a lead;
+- an email from someone with a waiting Build my list card raises no
+  alert;
+- a website form from someone already in Contacts, or with a waiting
+  card, raises the right alert and makes no second contact.
+
+The test leads were removed afterwards with the one-time clean-up
+command, which stays in the code.
 
 ## Still needed, from whom, by which build
 

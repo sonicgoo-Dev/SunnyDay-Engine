@@ -7,7 +7,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { addContact, getContact, listContacts } from '../src/contacts/store.js'
 import { contactWay, formSubmission, leadAlert, leadLesson, listPerson, listRun, storyEvent, workspace } from '../src/db/schema/index.js'
 import { inWorkspace } from '../src/db/workspace.js'
+import { notALead } from '../src/leads/answers.js'
 import { captureLead, submissionRow, takeInSubmission } from '../src/leads/capture.js'
+import { whoIsKnown } from '../src/leads/known.js'
 import { removeTestLeads } from '../src/scripts/test-leads.js'
 import { openTestDb } from './db.js'
 
@@ -90,6 +92,23 @@ describe('removing the test leads', () => {
     expect(await removeTestLeads(db, a, ['Test Linked', 'Test Lesson'], true)).toEqual({ people: 1, submissions: 1, notFound: ['Test Linked'], removed: true })
     expect((await getContact(db, a, linked))?.fullName).toBe('Test Linked')
     expect(await inWorkspace(db, a, (tx) => tx.select().from(leadLesson))).toHaveLength(0)
+  })
+
+  it('a test lead made from an email goes only when asked for by that door, with the lesson "Not a lead" left', async () => {
+    const { contactId, alertId } = await inWorkspace(db, a, (tx) => captureLead(tx, a, { name: 'Test Stranger', email: 'test.stranger@example.com', phone: null, kind: 'buyer', line: 'Looking to buy', door: 'email', source: 'Email to amy@amysite.example', unsure: false, foundBy: 'unknown' }))
+    await notALead(db, a, alertId, null)
+    expect(await inWorkspace(db, a, (tx) => tx.select().from(leadLesson).where(eq(leadLesson.address, 'test.stranger@example.com')))).toHaveLength(1)
+    // Asked for as a website lead: not found, nothing changed.
+    expect(await removeTestLeads(db, a, ['Test Stranger'], true)).toMatchObject({ people: 0, notFound: ['Test Stranger'], removed: false })
+    // Asked for as an email lead: counted, then removed with the lesson.
+    expect(await removeTestLeads(db, a, ['Test Stranger'], false, 'email')).toEqual({ people: 1, submissions: 0, notFound: [], removed: false })
+    expect(await removeTestLeads(db, a, ['Test Stranger'], true, 'email')).toEqual({ people: 1, submissions: 0, notFound: [], removed: true })
+    expect(await getContact(db, a, contactId)).toBeNull()
+    expect(await inWorkspace(db, a, (tx) => tx.select().from(leadLesson).where(eq(leadLesson.address, 'test.stranger@example.com')))).toHaveLength(0)
+    expect(await inWorkspace(db, a, (tx) => whoIsKnown(tx, { email: 'test.stranger@example.com' }))).toBeNull()
+    // By the email door a website lead is not found.
+    expect(await form(a, 'Test Formonly', 'test.formonly@example.com')).toBe('lead')
+    expect(await removeTestLeads(db, a, ['Test Formonly'], true, 'email')).toMatchObject({ people: 0, removed: false })
   })
 
   it('refuses any name that does not start with "Test "', async () => {
