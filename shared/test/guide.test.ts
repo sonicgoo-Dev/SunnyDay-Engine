@@ -10,7 +10,7 @@ import { AiPausedError, GUIDE_ALLOWANCE_CENTS, GuideRestingError, aiBudget, guid
 import { guideQuestion, workspace } from '../src/db/schema/index.js'
 import { inWorkspace } from '../src/db/workspace.js'
 import { QUESTIONS_A_DAY, saveGuideQuestion, supportQuestions } from '../src/guide/questions.js'
-import { GUIDE_SCREENS, NOT_AVAILABLE, NO_ADVICE, NO_ANSWER, askInput, boldIn, builtScreens, holdToTheHelp, readHelpPage, sendInput, whereIs, type GuideRaw, type HelpPage } from '../src/guide/rules.js'
+import { GUIDE_SCREENS, NOT_AVAILABLE, NO_ADVICE, NO_ANSWER, askInput, boldIn, builtScreens, holdToTheHelp, namesOn, readHelpPage, sendInput, whereIs, type GuideRaw, type HelpPage } from '../src/guide/rules.js'
 import { openTestDb } from './db.js'
 
 const HELP = fileURLToPath(new URL('../../docs/help', import.meta.url))
@@ -76,6 +76,29 @@ describe('the check on every answer', () => {
     expect(holdToTheHelp(answer({ steps: ['Tap **Menu'] }), pages).said).toBe('no_answer')
   })
 
+  it('a name that is only SOMEWHERE in the help folder is not enough: it must be a bold name on the page the answer is from', () => {
+    // "Export" is a real button, on an iPhone, in another help page. It is not a button on the search page.
+    expect(pages.some((p) => p.text.includes('**Export**'))).toBe(true)
+    expect(holdToTheHelp(answer({ steps: ['Tap **Menu**, then **Contacts**, then **Export**.'] }), pages).said).toBe('no_answer')
+    // Words that turn up in the help's sentences, and single letters, are not button names.
+    for (const word of ['delete', 'merge', 'Send', 'Undo', 'Password', 'a', 'S', 'menu', 'Search']) expect(holdToTheHelp(answer({ steps: [`Tap **${word}**.`] }), pages).said, word).toBe('no_answer')
+    // A screen with nothing built is in bold in the index only, and the index is never a how-to.
+    expect(holdToTheHelp(answer({ steps: ['Tap **Menu**, then **Deals**, then **Add**.'] }), pages).said).toBe('no_answer')
+    expect(holdToTheHelp(answer({ page: 'README.md', steps: ['Tap **Menu**, then **Deals**.'] }), pages).said).toBe('no_answer')
+  })
+
+  it('an answer with no button name at all, or with words and no step, is "no answer yet"', () => {
+    expect(holdToTheHelp(answer({ intro: 'Offer 5 percent under asking.', steps: [] }), pages).said).toBe('no_answer')
+    expect(holdToTheHelp(answer({ intro: '', steps: ['Offer 5 percent under asking.'] }), pages).said).toBe('no_answer')
+    expect(holdToTheHelp(answer({ intro: 'Tap **Menu**.', steps: [] }), pages).said).toBe('no_answer')
+  })
+
+  it('a name on the page of that page\'s own screen counts too, and a name that runs over a line break is still found', () => {
+    expect(holdToTheHelp(answer({ steps: ['Tap **Clients**, then **Leads**.'] }), pages).said).toBe('answer')
+    const made: HelpPage[] = [readHelpPage('tasks/made-up.md', '---\ntitle: Made up\nscreen: Contacts\nkind: task\n---\n\nTap **Save\nthis person** now.')]
+    expect(holdToTheHelp({ said: 'answer', intro: '', steps: ['Tap **Save this person**.'], page: 'tasks/made-up.md', screen: 'Contacts' }, made).said).toBe('answer')
+  })
+
   it('the fixed sentences are the app\'s own words, whatever the AI wrote beside them', () => {
     const noise = { intro: 'Sure. Here is how.', steps: ['Tap **Menu**.'], page: 'tasks/search.md', screen: 'Contacts' as const }
     expect(holdToTheHelp({ said: 'no_answer', ...noise }, pages)).toEqual({ said: 'no_answer', intro: 'I don’t have an answer for that yet.', steps: [], page: null, goTo: null })
@@ -85,10 +108,15 @@ describe('the check on every answer', () => {
     expect(NO_ADVICE).toMatch(/legal, tax, lending or pricing/)
   })
 
-  it('"Take me there" is only ever a screen with something built', () => {
-    expect(holdToTheHelp(answer({ screen: 'Settings', page: 'tasks/connect-gmail.md', steps: ['Tap **Connect Gmail**.'] }), pages).goTo).toBe('Settings')
-    expect(holdToTheHelp(answer({ screen: 'Deals' }), pages).goTo).toBeNull()
-    expect(holdToTheHelp(answer({ screen: null }), pages).goTo).toBeNull()
+  it('"Take me there" goes by the help page\'s own header, never by the screen the AI named, and only to a screen with something built', () => {
+    const gmail = { page: 'tasks/connect-gmail.md', steps: ['Tap **Connect Gmail**.'] }
+    expect(holdToTheHelp(answer({ ...gmail, screen: 'Settings' }), pages).goTo).toBe('Settings')
+    expect(holdToTheHelp(answer({ ...gmail, screen: 'Contacts' }), pages).goTo).toBe('Settings')
+    expect(holdToTheHelp(answer({ ...gmail, screen: 'Deals' }), pages).goTo).toBe('Settings')
+    expect(holdToTheHelp(answer({ screen: null }), pages).goTo).toBe('Contacts')
+    // A page that belongs to no one screen offers nowhere to go.
+    const home = pages.find((p) => p.kind !== 'index' && p.screen === null)
+    if (home) expect(holdToTheHelp({ said: 'answer', intro: '', steps: [`Tap **${[...namesOn(home)][0]}**.`], page: home.path, screen: 'Contacts' }, pages).goTo).toBeNull()
   })
 
   it('tidies what it shows: no exclamation marks, no doubled numbers, not endless', () => {

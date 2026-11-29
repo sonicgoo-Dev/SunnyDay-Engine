@@ -14,8 +14,11 @@ the help library.
    "not available yet", or "that is advice I do not give". It names the
    help page it used and the screen the answer is about.
 5. The app checks the answer before showing it. The help page must be a
-   real one, and every button name in bold must appear in the help
-   pages. If not, she gets "I don't have an answer for that yet".
+   real one, there must be a step, and every button name in bold must
+   be, word for word, a name that page (or its screen's page) puts in
+   bold. If not, she gets "I don't have an answer for that yet". The
+   plain words between button names cannot be checked by code; they
+   rest on the Guide's job description and on reading real answers.
 6. The two fixed sentences are written by the app, never by the AI.
 
 ## Decisions made while planning (for Eric to see)
@@ -32,6 +35,10 @@ the help library.
 - **The Guide's own allowance** is $2 a month per workspace, counted
   apart from the monthly AI limit. Its spending is not added to the
   limit's total.
+- **A saved question keeps two more small things** than the brief's
+  three (question, screen, date): which button she tapped, and what kind
+  of reply the Guide had given (never its words). Both help Eric see what
+  to fix. Say the word and they come out.
 - **Each question stands alone.** The AI is not sent earlier questions.
 - **"Take me there" tucks the panel away** so she can see the screen;
   tapping Help again shows the same steps. **Close** clears everything.
@@ -41,35 +48,35 @@ the help library.
 
 ## Tasks
 
-- [ ] 1. Brief and this plan saved.
-- [ ] 2. `agents/guide/`: `job.md` (its job, in plain English; this is
+- [x] 1. Brief and this plan saved.
+- [x] 2. `agents/guide/`: `job.md` (its job, in plain English; this is
   the text the AI is given), `may-read.md`, `examples.md`.
-- [ ] 3. Tests first, `shared/test/guide.test.ts`: the checks on an
+- [x] 3. Tests first, `shared/test/guide.test.ts`: the checks on an
   answer (`holdToTheHelp`); the fixed sentences; the allowance is apart
   from the monthly limit; saved questions stay behind the wall; the
   support read sees all workspaces.
-- [ ] 4. `shared/src/guide/` (`rules.ts` browser-safe, `questions.ts`),
+- [x] 4. `shared/src/guide/` (`rules.ts` browser-safe, `questions.ts`),
   the Guide's question in `shared/src/ai/claude.ts`, the allowance in
   `shared/src/ai/spend.ts`.
-- [ ] 5. Table change `ws.guide_question`, behind the wall. Number
+- [x] 5. Table change `ws.guide_question`, behind the wall. Number
   checked against main.
-- [ ] 6. Tests first, `app/test/guide.test.ts`: with the monthly limit
+- [x] 6. Tests first, `app/test/guide.test.ts`: with the monthly limit
   reached, Help still answers; what is sent to the AI holds no contact,
   mail or note; the Guide's files import nothing that reads them; only
   the support sign-in opens the list; a helper and another agent cannot;
   a question is saved only on "Send to support" or No.
-- [ ] 7. `app/src/guide/`: the help pages loaded at build, the server
+- [x] 7. `app/src/guide/`: the help pages loaded at build, the server
   functions, the panel, the suggested questions. The Help button in the
   frame.
-- [ ] 8. `app/src/support/` and the page `/support`.
-- [ ] 9. Settings: `ANTHROPIC_API_KEY` and `SUPPORT_EMAIL` on the app,
+- [x] 8. `app/src/support/` and the page `/support`.
+- [x] 9. Settings: `ANTHROPIC_API_KEY` and `SUPPORT_EMAIL` on the app,
   `.env.example`, `render.yaml` (names only).
-- [ ] 10. Help page `tasks/ask-for-help.md`; the index.
-- [ ] 11. `CLAUDE.md`: the named exception beside rule 1; a Build 5b
+- [x] 10. Help page `tasks/ask-for-help.md`; the index.
+- [x] 11. `CLAUDE.md`: the named exception beside rule 1; a Build 5b
   section.
-- [ ] 12. Self-check: all tests, typecheck, build; the panel at phone
+- [x] 12. Self-check: all tests, typecheck, build; the panel at phone
   width, light and dark, with made-up data.
-- [ ] 13. Fresh reviewer; fix what is found.
+- [x] 13. Fresh reviewer; fix what is found.
 - [ ] 14. Bring main in again; re-run every test.
 - [ ] 15. Show Eric.
 

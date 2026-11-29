@@ -9,7 +9,7 @@ import { createHmac } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { addInvite, aiBudget, aiSpend, contact, guideQuestion, inWorkspace, mailMessage, mailbox, membership, setAiLimit, storyEvent, type GuideAsker, type GuideInput } from '@sunnyday/shared'
+import { GuideFault, addInvite, aiBudget, aiSpend, contact, guideQuestion, inWorkspace, mailMessage, mailbox, membership, setAiLimit, storyEvent, type GuideAsker, type GuideInput } from '@sunnyday/shared'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TEST_DATABASE_URL } from './global-setup'
@@ -156,6 +156,40 @@ describe('asking', () => {
     expect(shown.intro).not.toMatch(/percent/)
   })
 
+  it('one question at a time for a workspace: a second, asked while the first is being answered, never reaches the AI', async () => {
+    handed.length = 0
+    let let_go = () => {}
+    const waiting = new Promise<void>((r) => (let_go = r))
+    guide.setGuideAsker(async (input) => {
+      handed.push(input)
+      await waiting
+      return { result: searchSteps, costDollars: 0.004 }
+    })
+    const first = guide.ask(agent.me, { question: 'How do I search?', address: '/contacts' })
+    await new Promise((r) => setTimeout(r, 50))
+    expect((await guide.ask(helper.me, { question: 'And again?', address: '/contacts' })).said).toBe('trouble')
+    // Another workspace is not kept waiting by hers.
+    const theirs = guide.ask(other.me, { question: 'How do I search?', address: '/contacts' })
+    await new Promise((r) => setTimeout(r, 50))
+    let_go()
+    expect((await first).said).toBe('answer')
+    expect((await theirs).said).toBe('answer')
+    expect(handed).toHaveLength(2)
+    // And once answered, she can ask again.
+    guide.setGuideAsker(pretend(searchSteps))
+    expect((await guide.ask(agent.me, { question: 'How do I search?', address: '/contacts' })).said).toBe('answer')
+  })
+
+  it('"Take me there" is the help page\'s own screen, whatever screen the AI named', async () => {
+    guide.setGuideAsker(pretend({ said: 'answer', intro: '', steps: ['Tap **Connect Gmail**.'], page: 'tasks/connect-gmail.md', screen: 'Contacts' }))
+    expect((await guide.ask(agent.me, { question: 'How do I connect my Gmail?', address: '/contacts' })).goTo).toBe('Settings')
+  })
+
+  it('a button from some other help page is a guess too', async () => {
+    guide.setGuideAsker(pretend({ ...searchSteps, steps: ['Tap **Menu**, then **Contacts**, then **Export**.'] }))
+    expect((await guide.ask(agent.me, { question: 'How do I export my contacts?', address: '/contacts' })).said).toBe('no_answer')
+  })
+
   it('when the AI fails she is told plainly, and her question is in no log line', async () => {
     const lines: string[] = []
     const real = console.error
@@ -165,9 +199,16 @@ describe('asking', () => {
         throw new Error('the service is busy')
       })
       expect((await guide.ask(agent.me, { question: 'SECRETQUESTIONWORD how do I search?', address: '/contacts' })).said).toBe('trouble')
+      // A request the AI service turned down is trouble that can be seen, with its number, not a quiet "no answer".
+      guide.setGuideAsker(async () => {
+        throw new GuideFault('the AI service answered 400')
+      })
+      expect((await guide.ask(agent.me, { question: 'SECRETQUESTIONWORD again', address: '/contacts' })).said).toBe('trouble')
     } finally {
       console.error = real
     }
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toContain('the AI service answered 400')
     expect(lines.join('\n')).not.toContain('SECRETQUESTIONWORD')
   })
 })
@@ -193,10 +234,18 @@ describe('THE GUIDE HAS NO WAY TO READ CONTACTS, MAIL OR NOTES', () => {
 
   it('the Guide\'s files bring in only what it needs: its allowance, saving her question, and the AI call', () => {
     // Every name the Guide takes from the shared package. Adding one here is a decision, not a chore.
-    const ALLOWED = ['GuideRestingError', 'claudeGuide', 'saveGuideQuestion', 'withGuideAllowance', 'GuideAsker']
+    const ALLOWED = ['GuideFault', 'GuideRestingError', 'claudeGuide', 'saveGuideQuestion', 'withGuideAllowance', 'GuideAsker']
     const taken = guideFiles.flatMap((f) => [...code(f).matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@sunnyday\/shared'/g)].flatMap((m) => m[1]!.split(',').map((n) => n.replace(/\btype\b/, '').trim()).filter(Boolean)))
     expect(taken.length).toBeGreaterThan(0)
     for (const name of taken) expect(ALLOWED, name).toContain(name)
+    // And there is no other way in: every mention of the shared package is one of those plain lists of names, or its browser-safe rules.
+    for (const f of guideFiles) {
+      const text = code(f)
+      const mentions = text.match(/@sunnyday\/shared[^'"`]*/g) ?? []
+      for (const m of mentions) expect(['@sunnyday/shared', '@sunnyday/shared/rules'], `${f}: ${m}`).toContain(m)
+      expect(text, f).not.toMatch(/import\s*\*|import\(|require\(|\.query\./)
+      expect((text.match(/from\s+'@sunnyday\/shared'/g) ?? []).length, f).toBe((text.match(/import\s+(?:type\s+)?\{[^}]*\}\s+from\s+'@sunnyday\/shared'/g) ?? []).length)
+    }
   })
 
   it('and reach into no other part of the app, the database or the workspace wall', () => {
@@ -204,7 +253,8 @@ describe('THE GUIDE HAS NO WAY TO READ CONTACTS, MAIL OR NOTES', () => {
       const text = code(f)
       const fromApp = [...text.matchAll(/from\s+'@\/([^']+)'/g)].map((m) => m[1]!)
       for (const path of fromApp) expect(path, `${f} imports @/${path}`).toMatch(/^(guide\/|auth\/auth\.(server|functions)$|server\/db\.server$|components\/ui\/|lib\/)/)
-      expect(text, f).not.toMatch(/inWorkspace|\.select\(|\.insert\(|\.update\(|\.delete\(|\.execute\(|drizzle-orm/)
+      // ("asking" is the Guide's own short list of workspaces mid-question, not the database.)
+      expect(text, f).not.toMatch(/inWorkspace|\.select\(|\.insert\(|\.update\(|(?<!asking)\.delete\(|\.execute\(|drizzle-orm/)
       // None of the code that reads her people, her mail, her lists or her leads is named anywhere in it.
       expect(text, f).not.toMatch(/\b(getContact\w*|findContacts|addContactIn|mailMessage|mailbox|storyEvent|listPerson|listMail|leadAlerts?|formSubmission|personalNotes)\b/)
     }
@@ -340,6 +390,27 @@ describe('the words on the panel', () => {
       for (const q of offered) expect(q, q).toMatch(/^[A-Z][^!]*\?$/)
     }
     expect(suggestionsFor({ screen: 'Contacts', place: 'the Contacts screen' })[0]).toBe('What is this?')
-    expect(suggestionsFor({ screen: 'Deals', place: 'the Deals screen' })[0]).toBe('What is this?')
+    // On a screen with nothing built, "What is this?" would only meet "That isn't available yet", so it is not offered.
+    for (const screen of ['Today', 'Deals'] as const) expect(suggestionsFor({ screen, place: `the ${screen} screen` })).not.toContain('What is this?')
+  })
+
+  it('the Guide\'s list of screens is the app\'s own, name for name and address for address', async () => {
+    const { SCREENS } = await import('@/frame/screens')
+    const { GUIDE_SCREENS, SCREEN_ADDRESS, whereIs } = await import('@/guide/guide.schema')
+    expect([...GUIDE_SCREENS]).toEqual(SCREENS.map((s) => s.name))
+    for (const s of SCREENS) {
+      expect(SCREEN_ADDRESS[s.name as keyof typeof SCREEN_ADDRESS], s.name).toBe(s.to)
+      expect(whereIs(s.to).screen, s.to).toBe(s.name)
+    }
+  })
+
+  it('"Take me there" only travels: the panel\'s code for it changes the address and nothing else', () => {
+    const go = panel.slice(panel.indexOf('function takeMeThere'), panel.indexOf('function takeMeThere') + 400)
+    expect(go).toMatch(/navigate\(/)
+    expect(go).not.toMatch(/Fn\(|fetch\(|mutate|\.click\(/)
+    // Close clears the conversation; being taken to a screen only tucks the panel away.
+    const close = panel.slice(panel.indexOf('function close()'), panel.indexOf('function close()') + 300)
+    expect(close).toMatch(/setTalk\(\[\]\)/)
+    expect(go).not.toMatch(/setTalk\(\[\]\)/)
   })
 })

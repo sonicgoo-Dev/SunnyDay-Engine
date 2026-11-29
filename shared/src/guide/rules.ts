@@ -58,8 +58,9 @@ export const SCREEN_ADDRESS: Record<GuideScreen, string> = { Today: '/', Approva
 
 /**
  * The screen an address belongs to, and the part of it she has open. It
- * reads only the shape of the address: which person's page it is never
- * leaves the browser's address bar.
+ * reads only the shape of the address. The server is sent the address and
+ * keeps this much of it and no more: which person's page it was reaches
+ * neither the AI nor the database.
  */
 export function whereIs(pathname: string): { screen: GuideScreen | null; place: string } {
   const [first = '', second] = pathname.split('?')[0]!.split('/').filter(Boolean)
@@ -105,26 +106,38 @@ const plain = (s: string) => s.replace(/[’‘]/g, "'").replace(/[“”]/g, '"
 /** Every **bold** phrase in a line: by the Guide's own rule, the name of a button, tab or box. */
 export const boldIn = (line: string): string[] => [...line.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]!.trim()).filter(Boolean)
 
+/** The names a help page itself puts in bold: its buttons, tabs and boxes, exactly as written (a name may run over a line break). */
+export const namesOn = (page: HelpPage): Set<string> => new Set(boldIn(plain(page.text).replace(/\s+/g, ' ')))
+
 /**
  * The check. The two fixed sentences and the advice sentence are the app's
  * own words. An answer in steps stands only when:
- *  - it names a help page that exists,
- *  - it says something, and
- *  - every button name it puts in bold appears in the help folder.
+ *  - it names a help page that exists, and not the index (the index lists
+ *    what cannot be done; it is never a how-to),
+ *  - it has at least one step, and names at least one button, and
+ *  - every name it puts in bold is, word for word, a name that page (or
+ *    the page of that page's screen) puts in bold. A name that merely
+ *    turns up somewhere in the help folder is not enough.
  * Otherwise she is told there is no answer yet.
+ *
+ * What this cannot check is the plain words between the button names.
+ * Those rest on the Guide's job description and on reading real answers
+ * (npm run guide:try) before a change goes live.
  */
 export function holdToTheHelp(raw: GuideRaw, pages: HelpPage[]): GuideAnswer {
   if (raw.said !== 'answer') return fixedAnswer(raw.said)
   const page = pages.find((p) => p.path === raw.page)
   const intro = tidy(raw.intro)
   const steps = raw.steps.map(tidy).filter(Boolean).slice(0, MAX_STEPS)
-  if (!page || (!intro && steps.length === 0)) return fixedAnswer('no_answer')
-  const all = plain(pages.map((p) => p.text).join('\n'))
-  const named = [intro, ...steps].flatMap(boldIn)
-  if (named.some((name) => !all.includes(plain(name)))) return fixedAnswer('no_answer')
+  if (!page || page.kind === 'index' || steps.length === 0) return fixedAnswer('no_answer')
   // A stray, unclosed "**" would show as two asterisks.
   if ([intro, ...steps].some((l) => (l.match(/\*\*/g)?.length ?? 0) % 2 === 1)) return fixedAnswer('no_answer')
-  return { said: 'answer', intro, steps, page: { path: page.path, title: page.title }, goTo: raw.screen && builtScreens(pages).includes(raw.screen) ? raw.screen : null }
+  const screenPage = pages.find((p) => p.kind === 'screen' && p.screen !== null && p.screen === page.screen)
+  const allowed = new Set([...namesOn(page), ...(screenPage ? namesOn(screenPage) : [])])
+  const named = [intro, ...steps].flatMap(boldIn).map(plain)
+  if (named.length === 0 || named.some((name) => !allowed.has(name))) return fixedAnswer('no_answer')
+  // "Take me there" goes by the help page's own header, never by what the AI said the screen was.
+  return { said: 'answer', intro, steps, page: { path: page.path, title: page.title }, goTo: page.screen && builtScreens(pages).includes(page.screen) ? page.screen : null }
 }
 
 // ---- What the screens send ---------------------------------------------------------

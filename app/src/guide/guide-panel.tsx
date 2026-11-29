@@ -17,7 +17,7 @@ import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { askGuideFn, sendToSupportFn } from './guide.functions'
-import { MAX_QUESTION, SCREEN_ADDRESS, whereIs, type GuideAnswer, type QuestionReason } from './guide.schema'
+import { MAX_QUESTION, SCREEN_ADDRESS, fixedAnswer, whereIs, type GuideAnswer, type QuestionReason } from './guide.schema'
 import { suggestionsFor } from './suggestions'
 
 /** One question and what came back. "sent" is what she did under it. */
@@ -37,18 +37,29 @@ export function Guide({ pathname }: { pathname: string }) {
   const box = useRef<HTMLTextAreaElement>(null)
   const newest = useRef<HTMLElement>(null)
   const nextId = useRef(1)
+  const helpButton = useRef<HTMLButtonElement>(null)
+  // Counts conversations. A reply that comes back after Close belongs to a conversation that is gone, and is dropped.
+  const conversation = useRef(0)
+  // On a phone the panel covers the whole screen, so it is the only thing there. Wider, the page beside it stays in use.
+  const [covers, setCovers] = useState(true)
   const where = whereIs(pathname)
 
   /** Close: the panel goes and the conversation with it. */
   function close() {
+    conversation.current++
     setOpen(false)
     setTalk([])
     setTyped('')
+    setBusy(false)
+    // Back to where she was.
+    setTimeout(() => helpButton.current?.focus(), 0)
   }
 
   useEffect(() => {
     if (!open) return
-    box.current?.focus()
+    setCovers(!window.matchMedia('(min-width: 48rem)').matches)
+    // Ready to type on a fresh open. Coming back to read her steps, the phone's keyboard stays down.
+    if (talk.length === 0) box.current?.focus()
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -63,6 +74,7 @@ export function Guide({ pathname }: { pathname: string }) {
     const q = question.trim().slice(0, MAX_QUESTION)
     if (!q || busy) return
     const id = nextId.current++
+    const mine = conversation.current
     setBusy(true)
     setTyped('')
     setTalk((t) => [...t, { id, question: q, address: pathname, answer: null, sent: 'no' }])
@@ -70,8 +82,9 @@ export function Guide({ pathname }: { pathname: string }) {
     try {
       answer = await ask({ data: { question: q, address: pathname } })
     } catch {
-      answer = { said: 'trouble', intro: 'The SunnyDay Guide could not answer just now. Please try again.', steps: [], page: null, goTo: null }
+      answer = fixedAnswer('trouble')
     }
+    if (mine !== conversation.current) return
     setTalk((t) => t.map((turn) => (turn.id === id ? { ...turn, answer } : turn)))
     setBusy(false)
   }
@@ -108,6 +121,7 @@ export function Guide({ pathname }: { pathname: string }) {
       {!open && (
         <button
           type="button"
+          ref={helpButton}
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 inline-flex min-h-12 items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground shadow-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -120,6 +134,7 @@ export function Guide({ pathname }: { pathname: string }) {
       {open && (
         <section
           role="dialog"
+          aria-modal={covers}
           aria-labelledby="guide-title"
           className="fixed inset-0 z-30 flex flex-col bg-background md:inset-y-0 md:right-0 md:left-auto md:w-[26rem] md:border-l md:shadow-xl"
         >
@@ -169,7 +184,8 @@ export function Guide({ pathname }: { pathname: string }) {
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                // Enter asks. Not while the keyboard is still composing a word (other languages, some dictation).
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()
                   void put(typed)
                 }

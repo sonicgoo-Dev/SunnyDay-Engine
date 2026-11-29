@@ -1,6 +1,6 @@
-// A few questions to start from, for the screen she is on. Each is one the
-// help folder answers today; a test holds every button-free word of them
-// to plain language.
+// A few questions to start from, for where she is. Each is one the help
+// folder answers today. A screen with nothing built offers the general
+// ones, so her first tap never meets "That isn't available yet".
 import type { GuideScreen } from './guide.schema'
 
 const ANYWHERE = ['How do I add a contact?', 'How do I connect my Gmail?', 'How do I put SunnyDay on my home screen?']
@@ -16,6 +16,5 @@ const FOR_PLACE: Record<string, string[]> = {
   'a person’s page': ['How do I move a stage?', 'How do I link a partner?', 'How do I add a note?', 'How do I put someone away?'],
 }
 
-/** Up to four questions for where she is. A screen with nothing built still offers "What is this?". */
-export const suggestionsFor = (where: { screen: GuideScreen | null; place: string }): string[] =>
-  FOR_PLACE[where.place] ?? (where.screen ? (FOR_SCREEN[where.screen] ?? ['What is this?', ...ANYWHERE]) : ANYWHERE)
+/** Three or four questions for where she is. */
+export const suggestionsFor = (where: { screen: GuideScreen | null; place: string }): string[] => FOR_PLACE[where.place] ?? (where.screen ? (FOR_SCREEN[where.screen] ?? ANYWHERE) : ANYWHERE)

@@ -9,7 +9,7 @@
 //
 // Nothing here is kept or logged but what she chose to send. The
 // conversation lives in her open panel and nowhere else.
-import { GuideRestingError, claudeGuide, saveGuideQuestion, withGuideAllowance, type GuideAsker } from '@sunnyday/shared'
+import { GuideFault, GuideRestingError, claudeGuide, saveGuideQuestion, withGuideAllowance, type GuideAsker } from '@sunnyday/shared'
 import { fixedAnswer, holdToTheHelp, whereIs, type AskInput, type GuideAnswer, type SendInput } from '@sunnyday/shared/rules'
 import type { Me } from '@/auth/auth.server'
 import { getDb, getSettings } from '@/server/db.server'
@@ -18,7 +18,9 @@ import { GUIDE_JOB, HELP_PAGES } from './help.server'
 
 // Kept on globalThis for the same reason as the database: the built server can hold this file twice.
 const KEY = Symbol.for('sunnyday.guide')
-const held = ((globalThis as Record<symbol, unknown>)[KEY] ??= {}) as { asker?: GuideAsker | null }
+const held = ((globalThis as Record<symbol, unknown>)[KEY] ??= {}) as { asker?: GuideAsker | null; asking?: Set<string> }
+/** The workspaces with a question being answered this moment. One at a time each, so a flood of taps can never run past the Guide's allowance. */
+const asking = (held.asking ??= new Set<string>())
 
 /** The AI behind the Guide: the real one when a key is set, none when it is not. A test hands in a pretend one. */
 function asker(): GuideAsker | null {
@@ -36,6 +38,8 @@ export const setGuideAsker = (a: GuideAsker | null | undefined) => {
 export async function ask(me: Pick<Me, 'workspaceId'>, input: AskInput): Promise<GuideAnswer> {
   const ai = asker()
   if (!ai) return fixedAnswer('off')
+  if (asking.has(me.workspaceId)) return fixedAnswer('trouble')
+  asking.add(me.workspaceId)
   const where = whereIs(input.address)
   try {
     const raw = await withGuideAllowance(getDb(), me.workspaceId, () => ai({ question: input.question, screen: where.screen, place: where.place, job: GUIDE_JOB, pages: HELP_PAGES }))
@@ -43,8 +47,10 @@ export async function ask(me: Pick<Me, 'workspaceId'>, input: AskInput): Promise
   } catch (err) {
     if (err instanceof GuideRestingError) return fixedAnswer('resting')
     // Only the kind of fault is noted, never her words.
-    console.error(`[guide] could not answer: ${err instanceof Error ? err.name : 'unknown error'}`)
+    console.error(`[guide] could not answer: ${err instanceof GuideFault ? err.kind : err instanceof Error ? err.name : 'unknown error'}`)
     return fixedAnswer('trouble')
+  } finally {
+    asking.delete(me.workspaceId)
   }
 }
 

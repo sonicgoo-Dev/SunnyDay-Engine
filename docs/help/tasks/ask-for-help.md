@@ -33,7 +33,7 @@ there underneath, exactly as you left it.
 
 **Go to the screen an answer is about**
 
-1. Under the answer, tap **Take me there**.
+1. Under the answer, tap **Take me there**. It shows when the answer is about Contacts or Settings and you are not already there.
 2. To read the steps again, tap **Help**.
 
 **Tell support an answer did not help**
@@ -70,7 +70,8 @@ button to tap, and you tap it.
 
 ### What does "Take me there" do?
 
-It opens the screen the answer is about. It taps nothing on that screen.
+It opens the screen the answer is about, when that is **Contacts** or
+**Settings**. It taps nothing on that screen.
 The Guide is tucked away so you can see the screen, and your steps are
 still there when you tap **Help** again.
 
@@ -89,7 +90,9 @@ still says **Coming soon**.
 No. The conversation is not kept. Tapping **Close** clears it. A question
 is saved only if you tap **Send to support**, or **No** under **Did this
 help?** Then SunnyDay support can read that one question, which screen
-you were on, and the date.
+you were on, the date, which of the two buttons you tapped, and what
+kind of reply the Guide had given. Never the Guide's words, and never
+anything else of yours.
 
 ### Will support reply to me?
 
@@ -125,8 +128,11 @@ No. Each question is answered on its own. Ask the whole question each time.
   month. It starts again on the 1st."** Its own allowance is used up.
   Read the help pages yourself until then, or tap **Send to support**.
 - **"That was not sent. Please try again."** Tap the button again.
-- **"That question is too long. Try a shorter one."** Ask in one or two
-  sentences.
+- **"That was not sent. Too many questions have been sent today. Please
+  try again tomorrow."** A great many questions were sent from your
+  workspace today. Try again tomorrow.
+- **You cannot type any more.** A question can be 500 letters long. Ask
+  in one or two sentences.
 - **The steps disappeared.** You tapped **Close**, which clears the
   conversation. Ask again.
 - **The Help button is in the way.** Scroll the page a little. There is

@@ -17,3 +17,6 @@ const agentFile = (name: string) => Object.entries(agentFiles).find(([file]) => 
 
 /** What the Guide is told its job is, with the examples of good and bad replies. Plain English, kept in agents/guide/. */
 export const GUIDE_JOB = [agentFile('job.md'), agentFile('examples.md')].filter(Boolean).join('\n\n')
+
+// A build that lost the help folder or the job must fail loudly, not answer "no answer yet" to everything.
+if (HELP_PAGES.length < 5 || !HELP_PAGES.some((p) => p.kind === 'index') || !agentFile('job.md')) throw new Error('The help folder (docs/help) or the Guide\'s job (agents/guide/job.md) was not packed into this build.')

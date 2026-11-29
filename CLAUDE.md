@@ -310,12 +310,16 @@ State the server keeps (database pool, ready flag) hangs off one
   page it was never leaves the browser. Tests hold both, and hold the
   Guide's files to a short list of what they may bring in.
 - **It only proposes.** `holdToTheHelp` decides: an answer stands only if
-  it names a real help page and every **bold** button name in it appears
-  in the help folder. Otherwise: "I don't have an answer for that yet".
+  it names a real help page (never the index), has a step, and every
+  **bold** button name in it is, word for word, a name that page or its
+  screen's page puts in bold. Otherwise: "I don't have an answer for
+  that yet". The plain words between button names are not checked by
+  code; they rest on `agents/guide/job.md` and on reading real answers.
   That sentence, "That isn't available yet" and the no-advice sentence
   are the app's own words, never the AI's.
-- **It never acts.** "Take me there" opens one of the screens that has a
-  screen page, and taps nothing.
+- **It never acts.** "Take me there" opens the screen named in the help
+  page's own header, only if that screen has a screen page, and taps
+  nothing. One question at a time per workspace.
 - **Its own allowance** (`withGuideAllowance`, $2 a month a workspace,
   not hers to set). Spending by the agent `guide` is not counted in
   `aiBudget`, so the monthly limit, even $0, never switches off help.

@@ -266,6 +266,14 @@ export const guideOutput = z.object({
 })
 export type GuideAsker = (input: GuideInput) => Promise<{ result: GuideRaw; costDollars: number }>
 
+/** The request to the AI failed. Carries the kind of fault only (a status number, an error's name), never her question. */
+export class GuideFault extends Error {
+  constructor(readonly kind: string) {
+    super(`The Guide's request failed: ${kind}`)
+    this.name = 'GuideFault'
+  }
+}
+
 /** The reply when the AI could not or would not say: she is told there is no answer yet, and can send the question to support. */
 export const NO_GUIDE_ANSWER: GuideRaw = { said: 'no_answer', intro: '', steps: [], page: null, screen: null }
 
@@ -295,9 +303,10 @@ export function claudeGuide(apiKey: string): GuideAsker {
         output_config: { effort: 'low', format: zodOutputFormat(guideOutput) },
       })
     } catch (err) {
-      // Turned down because of what the question holds: trying again cannot help and nothing was charged.
-      if (err instanceof Anthropic.APIError && (err.status === 413 || (err.status === 400 && !/credit|billing|balance/i.test(err.message)))) return { result: NO_GUIDE_ANSWER, costDollars: 0 }
-      throw err
+      // Unlike a person's mail, a short question and a fixed help folder give the service nothing to turn down:
+      // a refusal here means the request itself is at fault, and that must be seen, not shown to her as "no answer".
+      // Only the kind of fault is passed on, never her words.
+      throw new GuideFault(err instanceof Anthropic.APIError ? `the AI service answered ${err.status ?? 'with an error'}` : err instanceof Error ? err.name : 'unknown error')
     }
     const u = response.usage
     const costDollars =
