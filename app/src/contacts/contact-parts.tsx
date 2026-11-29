@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Check, Notice, Select, TextArea } from '@/components/ui/choice'
 import { Field } from '@/components/ui/field'
-import { FOUND_BY, RELATIONS, WAY_LABELS, foundByLabel, partInput, type PartInput } from './contacts.schema'
+import { FOUND_BY, RELATIONS, foundByLabel, labelsFor, partInput, wayLabelName, type PartInput } from './contacts.schema'
 import { addFamilyFn, addFieldFn, joinHouseholdFn, leaveHouseholdFn, removeFamilyFn, saveContactPartFn, setFieldValueFn } from './contacts.functions'
 import type { getContactPage } from './contacts.functions'
 import { PersonPicker } from './person-picker'
@@ -132,9 +132,9 @@ export function WaysPart({ page, emailFrom }: { page: Page; emailFrom: string | 
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <Select id={`way-label-${i}`} label="Label" value={w.label} onChange={(ev) => change(i, { label: ev.target.value })}>
-                    {WAY_LABELS.map((l) => (
+                    {labelsFor(w.kind).map((l) => (
                       <option key={l} value={l}>
-                        {l[0]!.toUpperCase() + l.slice(1)}
+                        {wayLabelName(w.kind, l)}
                       </option>
                     ))}
                   </Select>
@@ -166,7 +166,7 @@ export function WaysPart({ page, emailFrom }: { page: Page; emailFrom: string | 
           {page.ways.map((w) => (
             <div key={w.id} className="flex flex-col">
               <span className="text-sm text-muted-foreground">
-                {w.label[0]!.toUpperCase() + w.label.slice(1)}
+                {wayLabelName(w.kind, w.label)}
                 <CameFrom page={page} kind={w.kind} value={w.value} />
               </span>
               {w.kind === 'phone' ? (

@@ -283,11 +283,11 @@ decision alone.
 ## Tracker
 
 Stage 1 is finished, and Builds 1 to 3 are live and confirmed (Nov 18,
-2026). Build 4 was ticked on Nov 28, 2026. Build 5 is next; its brief is
-approved. Build 5b follows it; its brief is awaiting Eric's approval. A
-build is ticked only when its "Done when" test has passed and its screen
-page and task pages in `docs/help/` are written or updated and the index
-is current.
+2026). Builds 4 and 5 were ticked on Nov 28, 2026. Build 5b is built
+and waits for its tick: the first tester asks her own questions from her
+phone. Build 6 is next. A build is ticked only when its "Done when" test
+has passed and its screen page and task pages in `docs/help/` are
+written or updated and the index is current.
 
 - [x] 1. Skeleton and sign-in (live Nov 17, 2026)
 - [x] 2. Mail connections and the engine room (live Nov 18, 2026; the
@@ -297,8 +297,11 @@ is current.
 - [x] 4. List Builder: ticked Nov 28, 2026; the first tester confirmed
   her current clients are in Contacts after her first sittings on the
   last 12 months.
-- [ ] 5. Lead capture
-- [ ] 5b. The SunnyDay Guide, first version (brief awaiting Eric's approval)
+- [x] 5. Lead capture: ticked Nov 28, 2026; live on the first tester's
+  site and mail. Three "Done when" lines are watch items for her
+  daily-use weeks (see the Build 5 status below).
+- [ ] 5b. The SunnyDay Guide, first version (put on main Nov 28, 2026;
+  ticked after the first tester has asked her own questions from her phone)
 - [ ] 6. Notes, Today and the morning email
 - [ ] Gate A: the first tester uses it daily
 - [ ] 7. Voice Reader and the voice note
@@ -336,13 +339,42 @@ She is still sorting the older cards.
 [brief here](https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ). Build
 4 is ticked, so the build can start.
 
+**Build 5 status (Nov 28, 2026):** ticked and live. The add-on
+(version 1.1.0) is installed on the first tester's site through the
+WordPress Plugins screen, connected, and sending her four lead forms.
+The Lead Spotter was switched on for her mail at 6:47 PM Pacific.
+
+Tried on the live system by Eric and passed:
+
+- each of the four forms became a lead within a minute, with its
+  answers on the page;
+- with a form's tick off, its notice email alone made the lead, and one
+  submission through both doors stayed one lead;
+- a stranger's email to her main mailbox became a "New lead" alert
+  within about 6 to 10 minutes, using the real AI;
+- after "Not a lead" on that alert, a second email from the same sender
+  raised no alert.
+
+Three lines pass in the automated tests and are left to real use during
+her daily-use weeks. Watch items, each to be confirmed the first time
+it happens:
+
+- a supplier newsletter does not become a lead;
+- an email from someone with a waiting Build my list card raises no
+  alert;
+- a website form from someone already in Contacts, or with a waiting
+  card, raises the right alert and makes no second contact.
+
+The test leads were removed afterwards with the one-time clean-up
+command, which stays in the code.
+
 ## Still needed, from whom, by which build
 
 | Needed | From | By build |
 | --- | --- | --- |
 | A contact-file export from her phone, if she wants phone-only contacts brought in | First tester | 4 |
 | A new Claude API workspace and key for SunnyDay, with a monthly limit | Eric | 4 |
-| OK to install the SunnyDay add-on on amyhempelrealty.com | Eric | 5 |
+| OK to install the SunnyDay add-on on amyhempelrealty.com (given and installed, Nov 28, 2026) | Eric | 5 |
 | An email sender for system mail at sunnydaycrm.com (Amazon SES) | Eric | 6 |
 | A sitting to read and correct the voice note | First tester | 7 |
 | One week of reading drafts on Suggest only | First tester | 8 and 9 |

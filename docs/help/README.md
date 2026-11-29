@@ -54,7 +54,7 @@ Build my list:
 
 New leads:
 
-- [New lead alerts and "Not a lead"](tasks/new-lead-alerts.md): answer a new inquiry or a website form, and undo a mistake.
+- [New lead alerts and "Not a lead"](tasks/new-lead-alerts.md): answer a new inquiry or a website form, where an alert goes afterwards, what "Not a lead" does, and how to undo it.
 
 ## Settings
 
@@ -70,7 +70,7 @@ Mail:
 
 Your website:
 
-- [Connect your website](tasks/connect-your-website.md): send your website's forms to SunnyDay as new leads.
+- [Connect your website](tasks/connect-your-website.md): put the SunnyDay add-on on your website, connect it with a key, and choose which forms become new leads.
 
 AI spending:
 

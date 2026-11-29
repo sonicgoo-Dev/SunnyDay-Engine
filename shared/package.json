@@ -25,7 +25,8 @@
     "invite": "node dist/scripts/invite.js",
     "uninvite": "node dist/scripts/uninvite.js",
     "duplicates": "node dist/scripts/duplicates.js",
-    "guide:try": "node dist/scripts/guide-try.js"
+    "guide:try": "node dist/scripts/guide-try.js",
+    "remove-test-leads": "node dist/scripts/remove-test-leads.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",

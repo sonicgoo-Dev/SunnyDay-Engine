@@ -109,6 +109,9 @@ already know the person.
 
 - **From your website** shows every answer from each form they filled in.
 - **Their story** shows "Came in as a new lead" and where from.
+- Where they came from shows twice, and it is one form, not two: once
+  under **From your website** above the answers, and once in **Their
+  story** under "Came in as a new lead".
 - **How they found you** says **Your website** for a form. For an email
   it says **Don't remember** unless the message plainly said. Change it
   when you know.
@@ -125,6 +128,13 @@ decide whether it is a real inquiry. Newsletters, automatic mail and
 your own addresses are never sent to it. SunnyDay does not keep the
 text of the message, and trains nothing on your mail or your clients.
 A form from your website needs no AI.
+
+### Where does an alert go after I answer it?
+
+An alert waits at the top of Contacts until you tap **Open**, **Done**
+or **Not a lead**. Then it goes away. The person stays on your **Leads**
+tab, and everything the alert said is on their page. After **Not a
+lead** they are on the **Leads** tab under **Not active**.
 
 ### Does an alert go away by itself?
 

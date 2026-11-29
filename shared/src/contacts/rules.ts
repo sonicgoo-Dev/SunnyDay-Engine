@@ -112,6 +112,18 @@ export const businessRoleLabel = (key: string) => BUSINESS_ROLES.find((r) => r.k
 
 export const WAY_LABELS = ['mobile', 'home', 'work', 'other'] as const
 export type WayLabel = (typeof WAY_LABELS)[number]
+
+/**
+ * What the screens call a label. A phone keeps its plain label. An email
+ * address is never called "Other" (Eric, Nov 28, 2026): it says "Email",
+ * a home one "Personal", a work one "Work".
+ */
+export function wayLabelName(kind: 'phone' | 'email', label: string): string {
+  if (kind === 'email') return label === 'home' ? 'Personal' : label === 'work' ? 'Work' : 'Email'
+  return label ? label[0]!.toUpperCase() + label.slice(1) : 'Other'
+}
+/** The labels offered for each: "mobile" means nothing for an email address. */
+export const labelsFor = (kind: 'phone' | 'email'): readonly WayLabel[] => (kind === 'email' ? ['other', 'home', 'work'] : WAY_LABELS)
 export const PREFERRED_WAYS = ['call', 'text', 'email'] as const
 export type PreferredWay = (typeof PREFERRED_WAYS)[number]
 export const RELATIONS = ['partner', 'child', 'parent', 'other'] as const

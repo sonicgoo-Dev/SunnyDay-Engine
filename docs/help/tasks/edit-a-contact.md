@@ -30,7 +30,7 @@ button. Every part is optional. Fill in what you know and leave the rest.
 
 1. On the **Contact** part, tap **Edit**.
 2. To add one, tap **Phone** or **Email** (each has a plus sign) and type it in.
-3. Under **Label**, choose **Mobile**, **Home**, **Work** or **Other**.
+3. Under **Label**, choose **Mobile**, **Home**, **Work** or **Other** for a phone, or **Email**, **Personal** or **Work** for an email.
 4. To remove one, tap the bin beside it.
 5. Type a **Mailing address** or **Current home address** if you have it.
 6. Tap **Save**.

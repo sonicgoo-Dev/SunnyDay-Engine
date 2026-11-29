@@ -391,6 +391,7 @@ npm run invite -- someone@example.com
 npm run uninvite -- someone@example.com   # takes it away and signs them out
 npm run duplicates   # counts people in Contacts more than once; numbers only, changes nothing
 npm run guide:try    # asks the Guide a set of questions with the real AI; spends a few cents, needs ANTHROPIC_API_KEY for that run
+npm run remove-test-leads -- "Test Buyer"   # after trying a tester's add-on: counts those test leads; removes them only with --yes --workspace N before the names; --email for a test lead made by a test email
 ```
 
 ## The build routine

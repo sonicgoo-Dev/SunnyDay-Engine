@@ -12,13 +12,24 @@ updated: 2026-11-28
 
 The SunnyDay add-on is a small plugin for a WordPress website that uses
 **Fluent Forms**. Each time a visitor fills in a form, it sends the
-answers to SunnyDay, where they become a new lead. You connect the two
-with a key made in SunnyDay's Settings.
+answers to SunnyDay, where they become a new lead. You put the add-on
+on your website, then connect the two with a key made in SunnyDay's
+Settings.
 
 ## How to
 
-The add-on must already be installed on your website. These steps
-connect it.
+**Put the add-on on your website**
+
+The add-on comes as one file. Its name starts with `sunnyday-leads` and
+ends in `.zip`.
+
+1. Sign in to your website's WordPress admin.
+2. In the left menu, click **Plugins**, then **Add New Plugin**.
+3. At the top, click **Upload Plugin**, then **Choose File**, and pick the add-on's file.
+4. Click **Install Now**, then **Activate Plugin**.
+
+**Settings** in the left menu now has a **SunnyDay Leads** entry. Until
+you connect it, the page says **Not connected** and nothing is sent.
 
 **Make the key in SunnyDay**
 
@@ -34,7 +45,8 @@ connect it.
 3. Under **Your SunnyDay key**, paste the key into the box.
 4. Tap **Save the key**.
 
-The page says "Connected. SunnyDay accepted the key."
+The page says "Connected. SunnyDay accepted the key." To check again at
+any time, tap **Check the connection**.
 
 **Choose which forms are sent**
 
@@ -75,6 +87,19 @@ The add-on can no longer send. Leads you already have are untouched.
 - If SunnyDay cannot be reached, it keeps the form and tries again for
   up to a day. Your visitor is never kept waiting.
 - It leaves out anything your site's own spam check has marked as spam.
+
+### Does anyone need access to my web host to install it?
+
+No. You install it from WordPress itself, under **Plugins**. Nobody
+needs access to your web host, and no password is shared.
+
+### What does the SunnyDay Leads page on my website show?
+
+- **Status** says **Connected** when SunnyDay has accepted your key.
+- **Forms sent** lists the forms you ticked.
+- **Last sent** is the last time SunnyDay accepted anything from the
+  add-on. A connection check counts too, so a time here does not always
+  mean a visitor filled in a form.
 
 ### Which forms are sent?
 

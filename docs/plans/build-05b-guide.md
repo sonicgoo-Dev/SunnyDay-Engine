@@ -77,8 +77,11 @@ the help library.
 - [x] 12. Self-check: all tests, typecheck, build; the panel at phone
   width, light and dark, with made-up data.
 - [x] 13. Fresh reviewer; fix what is found.
-- [ ] 14. Bring main in again; re-run every test.
-- [ ] 15. Show Eric.
+- [x] 14. Bring main in again; re-run every test. (Main at 60f9b76, the
+  finished Build 5; its help text fitted into `docs/help/tasks/`.)
+- [x] 15. Show Eric. (Three real tries with `npm run guide:try`; his yes
+  to go live, Nov 28, 2026. Not ticked until the first tester has asked
+  her own questions from her phone.)
 
 ## What cannot be checked without Eric
 

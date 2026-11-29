@@ -204,19 +204,23 @@ In `ws`, each behind the wall in the same change:
 
 After Eric's go-ahead, in this order, each its own yes:
 
-- [ ] 18. Deploy; confirm both services are healthy.
-- [ ] 19. Install the add-on through Cloudways. Claude Code makes a
-  sign-in key pair on this Mac and gives Eric the public half (safe to
-  paste) with click-by-click steps for adding it in Cloudways. No
-  password or secret key is asked for in the chat. Eric makes the
-  SunnyDay key in Settings and pastes it into the add-on himself.
-- [ ] 20. Eric submits the four "Test" forms. Then Claude Code removes
-  the test leads from SunnyDay and gives Eric the steps to clear the
-  test entries in Fluent Forms. Since "Not a lead" no longer deletes,
-  removing the test leads is a one-time clean-up of those named "Test"
-  people only, run on Eric's yes.
-- [ ] 21. Switch the Lead Spotter on for the first tester's real mail.
-- [ ] 22. Tracker ticked when the "Done when" passes.
+- [x] 18. Deploy; confirm both services are healthy. Done Nov 28, 2026.
+- [x] 19. Install the add-on. Done Nov 28, 2026, by Eric through the
+  WordPress Plugins screen (Upload Plugin, version 1.1.0), not through
+  Cloudways: no access to the site or server was needed, and no key
+  pair was made. Eric made the SunnyDay key in Settings and pasted it
+  in himself; forms 3 to 6 are ticked; the settings page says Connected.
+- [x] 20. Eric submitted the four "Test" forms (Nov 28, 2026): all four
+  arrived as described. Removing the test leads waits for his yes. Since
+  "Not a lead" no longer deletes, it is a one-time clean-up of those
+  named "Test" people only: `npm run remove-test-leads` (counts first;
+  removes only with `--yes`).
+- [x] 21. Lead Spotter switched on for the first tester's real mail:
+  `LEAD_CAPTURE=on` set by Eric on the worker, 6:47 PM Pacific,
+  Nov 28, 2026. The worker's start-up line confirmed it.
+- [x] 22. Tracker ticked Nov 28, 2026, on Eric's word: four "Done
+  when" lines tried live and passed, three left as watch items (in the
+  tracker's Build 5 status).
 
 ## Review focus
 
@@ -492,3 +496,74 @@ look at with each new tester's site.
   matched to the mail log's text; the first notice read from her real
   mailbox (after the Lead Spotter is switched on) is the proof.
 - The real Claude call on real mail (a paid call, his to approve).
+
+## The add-on on the real site (Nov 28, 2026)
+
+- Installed by Eric from the WordPress Plugins screen (version 1.1.0),
+  forms 3 to 6 ticked, the settings page says Connected.
+- **Website leads land in the first tester's workspace**: the add-on key
+  was made in it, and a key belongs to the workspace it was made in.
+- Eric's four "Test" forms (5:37 to 5:38 PM) each arrived within a
+  minute with the right kind (Seller, Home value request, Relocating,
+  Buyer), the answers on the page and "Your website" as how they found
+  her. A three-line message arrived whole.
+- The add-on's "Last sent" also shows the time of a connection check.
+  To be reworded the next time the add-on changes.
+- Those four forms' notices arrived before switch-on, so they are never
+  read (decision 4). The notice reader is proven by two fresh tests
+  after switch-on: one form with its tick taken off (the notice alone
+  makes the lead), and one through both doors (one lead, not two).
+
+## The notice reader on real mail (Nov 28, 2026, after switch-on)
+
+Both passed, tried by Eric on the live site:
+
+- **The notice alone.** Buyer inquiry's tick taken off in the add-on, a
+  form sent as "Test Notice": a "New lead · Buyer" appeared, its source
+  ending "(read from its notice email)". The reader matches a real
+  notice as SunnyDay's own mailbox reading gets it.
+- **Both doors.** The Contact form sent as "Test Both" with every form
+  ticked: one lead within a minute, and ten minutes later still one
+  alert, one person and one entry under "From your website". The add-on
+  calls the form "Contact" and the notice "Website message"; they were
+  matched as one submission.
+
+## Removing the test leads
+
+`shared/src/scripts/test-leads.ts`, run as `npm run remove-test-leads`.
+It is the only code that takes a contact away before Build 22, and it is
+held narrow: only names given exactly that start with "Test ", only
+people who came in as a lead from a website form, one workspace at a
+time behind the wall. Without `--yes` it only counts. It prints numbers
+and the test names it was given. `shared/test/test-leads.test.ts` holds
+it to that.
+
+A fresh reviewer read it. Changed, each with a test: removing needs
+`--workspace` and the number the count gave (one tester's "Test Buyer"
+must never go with another's); a lead made from an email who later
+filled in a form is not a website lead and is left; a test lead since
+linked to a List Builder card or a household is left alone.
+
+Known and left: a test form sent under an address already in Contacts,
+or holding a waiting card, made no lead, so its alert and answers are
+not found by this (none of the six were sent that way).
+
+## The test leads removed (Nov 28, 2026)
+
+Run by Eric in the Shell of `sunnyday-app`, count first: 6 test leads
+and 6 website forms, all in workspace 2, then removed. Contacts shows
+none of them and no alerts; the Build my list card is unchanged. He
+cleared the test entries in Fluent Forms himself.
+
+## A stranger's email, live (Nov 28, 2026)
+
+Tried by Eric: an email from an unknown address to her main mailbox
+became a "New lead" alert within about 6 to 10 minutes, the first real
+Lead Spotter call on real mail. After "Not a lead", a second email from
+the same sender raised no alert.
+
+"Not a lead" leaves the person at the closed stage "Not a lead" and the
+sender's address as a lesson. For a test sender neither should stay, so
+the clean-up command can also find a test lead made by email, only when
+asked with `--email` (a website lead and an email lead are never mixed
+up). Tested in `shared/test/test-leads.test.ts`.

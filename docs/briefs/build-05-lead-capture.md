@@ -64,10 +64,13 @@ whichever kind its message fits, or a plain lead.
    lead; their card stays where it is.
 4. Lead capture looks only at mail arriving from switch-on, not back.
 5. A lead the Spotter is unsure about is shown, marked "Not sure".
-6. Claude Code installs the add-on through Cloudways. It asks Eric for
-   access when it needs it and tells him exactly what to do; it never
-   asks for a password or key in the chat. Eric pastes the SunnyDay key
-   into the add-on himself.
+6. Eric installs the add-on through the WordPress Plugins screen
+   (Plugins, Add New Plugin, Upload Plugin), with click-by-click steps
+   from Claude Code (changed Nov 28, 2026; it was to be through
+   Cloudways). Claude Code is given no access to the site or its
+   server, and never asks for a password or key in the chat. Eric makes
+   the SunnyDay key in Settings, pastes it into the add-on himself, and
+   ticks the forms to send.
 7. Eric submits the four test forms on the live site, using a name that
    starts with "Test". Claude Code removes the test leads from SunnyDay
    afterwards and tells him how to clear the test entries from Fluent
