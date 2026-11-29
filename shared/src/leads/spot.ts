@@ -207,7 +207,7 @@ export async function spotBatch(deps: LeadDeps, workspaceId: string): Promise<Sp
       else left++
       continue
     }
-    const notice = readNotice({ subject: l.subject, text }, { ownAddresses: own, formNames: start.formNames, knownQuestions: start.knownQuestions })
+    const notice = readNotice({ subject: l.subject, text, fromOwn: own.includes((l.fromEmail ?? '').toLowerCase()) }, { siteUrl: start.site?.siteUrl ?? null, ownAddresses: own, formNames: start.formNames, knownQuestions: start.knownQuestions })
     if (notice) {
       const row = submissionRow(workspaceId, 'notice', `${l.mailboxId}:${l.providerId}`, { formName: notice.formName, pageUrl: notice.pageUrl, submittedAt: l.sentAt, answers: notice.answers })
       const made = await inWorkspace(db, workspaceId, async (tx) => {

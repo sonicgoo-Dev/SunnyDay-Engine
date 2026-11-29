@@ -261,7 +261,15 @@ State the server keeps (database pool, ready flag) hangs off one
   one of her own addresses) and its subject, and counts only when its
   text is laid out as a form's questions with an Email or Phone question
   (`readNoticeAnswers`). Her own notes, replies and forwards are never
-  read as one. Mail from the site that cannot be read as a form goes to
+  read as one.
+- **A real notice goes from her own address to her own address** (the
+  site's mail plugin sends as her; Eric, Nov 28, 2026). So from one of
+  her own addresses it counts only with two of a notice's three signs:
+  the subject's shape, an opening sentence, and "Sent from:" with the
+  page. What follows "Sent from:" (the template's footer) is never an
+  answer. One notice held twice (inbox and sent, or both mailboxes) is
+  one submission: the same answers within twenty minutes
+  (`sameAsAnother`). Mail from the site that cannot be read as a form goes to
   the Lead Spotter, marked "Not sure". Matched to the real wording of
   the first tester's four forms (Fluent Forms 6.2.17, given by Eric,
   Nov 28, 2026), kept in `shared/test/fixtures/fluent-notices.ts`. The

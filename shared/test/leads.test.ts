@@ -16,7 +16,7 @@ import { takeInSubmission } from '../src/leads/capture.js'
 import { whoIsKnown } from '../src/leads/known.js'
 import { couldBeNotice, noticeFormName, outsideAddress, readNotice, readNoticeAnswers, readNoticeText } from '../src/leads/notice.js'
 import { htmlToText, tidyMailText } from '../src/mail/text.js'
-import { NOTICE_FROM_NAME, REAL_CHOICES, REAL_FORMS, realAddonAnswers, realNoticeHtml, realSubject, type RealForm } from './fixtures/fluent-notices.js'
+import { NOTICE_FROM_NAME, REAL_CHOICES, REAL_FORMS, noticeFooter, realAddonAnswers, realNoticeHtml, realSubject, type RealForm } from './fixtures/fluent-notices.js'
 import { formKind, formLine, kindFromInterest, leadSource, personIn, sidesFor, wantsFrom } from '../src/leads/rules.js'
 import { LEAD_FORM, MAX_PER_HOUR, acceptSubmission, ensureFormJobs, makeSiteKey, removeSite, signatureFor, siteStatus } from '../src/leads/site.js'
 import { LEAD_LOOK, holdToTheMessage, queueLooks, resumePausedLooks, spotBatch, switchedOnAt, type LeadDeps } from '../src/leads/spot.js'
@@ -601,7 +601,7 @@ describe("a form's notice email, the safety net", () => {
   it('with the add-on off, a submission still becomes a lead from its notice, once only', async () => {
     asked.length = 0
     // Sent by the site through her own address, to herself: her mailbox files it under sent as well as inbox.
-    await arrive({ id: 'n-relo', min: 70, from: AMY, to: AMY, out: true, subject: 'Relocation inquiry: new submission', text: noticeText('Notice', 'test.notice@example.com', 'Where are you moving from?\nSpokane\nWhen do you plan to move?\nNext summer') })
+    await arrive({ id: 'n-relo', min: 70, from: AMY, to: AMY, out: true, subject: 'Relocation inquiry from Test Notice (on "Relocating")', text: `New relocation inquiry from the website. Reply to this email to answer them directly.\n${noticeText('Notice', 'test.notice@example.com', 'Where are you moving from?\nSpokane\nWhen do you plan to move?\nNext summer')}` })
     expect(await lookAtAll()).toBe('done')
     const c = await contactByEmail('test.notice@example.com')
     expect(c).toMatchObject({ fullName: 'Test Notice', tab: 'leads', buyerStage: 'New' })
@@ -673,7 +673,7 @@ describe("a form's notice email, the safety net", () => {
   })
 
   it('a notice her site sends through her own account to another of her addresses is still read', async () => {
-    await arrive({ id: 'n-other-to', min: 115, from: AMY, to: OLD, out: true, subject: 'Buyer inquiry', text: noticeText('Otherto', 'test.otherto@example.com') })
+    await arrive({ id: 'n-other-to', min: 115, from: AMY, to: OLD, out: true, subject: realSubject(REAL_FORMS.buyer, 'Test Otherto', 'Homes'), text: asRead(REAL_FORMS.buyer, { full_name: 'Test Otherto', email: 'test.otherto@example.com' }) })
     expect(await lookAtAll()).toBe('done')
     expect(await contactByEmail('test.otherto@example.com')).toMatchObject({ fullName: 'Test Otherto' })
   })
@@ -764,7 +764,8 @@ describe('when something goes wrong part-way', () => {
 
 /** The words of a notice as SunnyDay reads them: the same steps a mailbox read takes with an HTML message. */
 const asRead = (form: RealForm, answers: Record<string, string>, page = 'https://amysite.example/contact/') => tidyMailText(htmlToText(realNoticeHtml(form, answers, page)), 6000)
-const SITE_SENDER = 'wordpress@amysite.example'
+// A real notice goes from her own address to her own address: the site's mail plugin sends as her.
+const SITE_SENDER = AMY
 const FILLED: Record<keyof typeof REAL_FORMS, Record<string, string>> = {
   contact: { full_name: 'Test Realcontact', email: 'test.realcontact@example.com', phone: '360-555-0181', interest: 'Selling', message: 'We may sell next year.\nPlease call in the evening.' },
   homeValue: { property_address: '14 Fir Road, Sequim', full_name: 'Test Realvalue', email: 'test.realvalue@example.com', phone: '360-555-0182', timeline: 'In 3 to 6 months', message: 'New roof in 2024.' },
@@ -805,11 +806,12 @@ describe("her four real forms, in Fluent Forms' own wording", () => {
     asked.length = 0
     let min = 400
     for (const [which, form] of Object.entries(REAL_FORMS) as Array<[keyof typeof REAL_FORMS, RealForm]>) {
-      await arrive({ id: `real-${which}`, min: min++, from: SITE_SENDER, name: NOTICE_FROM_NAME, subject: realSubject(form, FILLED[which].full_name!, 'Sequim homes'), text: asRead(form, FILLED[which], 'https://amysite.example/sequim-homes/') })
+      await arrive({ id: `real-${which}`, min: min++, from: SITE_SENDER, to: AMY, out: true, name: NOTICE_FROM_NAME, subject: realSubject(form, FILLED[which].full_name!, 'Sequim homes'), text: asRead(form, FILLED[which], 'https://amysite.example/sequim-homes/') })
     }
     expect(await lookAtAll()).toBe('done')
     // Every kind is said by the form itself: the AI is not asked and nothing is spent.
     expect(asked).toEqual([])
+    // Never her, never the business: she is the sender of every notice, and never the lead.
     expect(await contactByEmail(SITE_SENDER)).toBeNull()
     expect(await listContacts(db, a, { q: NOTICE_FROM_NAME })).toEqual([])
 
@@ -831,6 +833,108 @@ describe("her four real forms, in Fluent Forms' own wording", () => {
     // Every answer is on the page, the message with its lines kept.
     expect((await pageOf('buyer')).forms[0]!.answers).toEqual(realAddonAnswers(REAL_FORMS.buyer, FILLED.buyer))
     for (const which of Object.keys(FILLED) as Array<keyof typeof FILLED>) expect((await pageOf(which)).found.foundBy, which).toBe('website')
+  })
+
+  it("a site that sends its notices from its own sender, not her address, is read the same way", async () => {
+    const filled = { full_name: 'Test Sitesender', email: 'test.sitesender@example.com', message: 'Hello.' }
+    await arrive({ id: 'real-sitesender', min: 690, from: 'wordpress@amysite.example', name: 'Amy Hempel Realty website', subject: realSubject(REAL_FORMS.contact, filled.full_name, 'Contact'), text: asRead(REAL_FORMS.contact, filled) })
+    expect(await lookAtAll()).toBe('done')
+    const page = (await getContact(db, a, (await contactByEmail('test.sitesender@example.com'))!.id))!
+    expect(page.forms[0]!.answers).toEqual(realAddonAnswers(REAL_FORMS.contact, filled))
+    expect(await contactByEmail('wordpress@amysite.example')).toBeNull()
+  })
+
+  it('the real notice of Nov 28: only Name, Email and Message, then the page, then the footer, which is never an answer', () => {
+    const filled = { full_name: 'Eric Tester', email: 'eric.tester@example.com', message: 'Testing the relocation form.' }
+    const text = asRead(REAL_FORMS.relocation, filled, 'https://amysite.example/relocation/')
+    // As it reads once the markup is gone: opening, a line for each question and its answer, the page, the footer.
+    expect(text.split('\n').map((l) => l.trim()).filter(Boolean)).toEqual([REAL_FORMS.relocation.opening, 'Name', 'Eric Tester', 'Email', 'eric.tester@example.com', 'Message', 'Testing the relocation form.', 'Sent from: https://amysite.example/relocation/', noticeFooter()])
+    const read = readNoticeText(text)
+    expect(read).toEqual({ answers: [{ label: 'Name', value: 'Eric Tester' }, { label: 'Email', value: 'eric.tester@example.com' }, { label: 'Message', value: 'Testing the relocation form.' }], pageUrl: 'https://amysite.example/relocation/', opening: true, sentFrom: true })
+    // Another site's business name in the footer; a message of several lines; a visitor who writes "Sent from" themselves.
+    for (const message of ['One line.', 'Line one.\nLine two.', 'Hello.\nSent from: https://elsewhere.example/\nmy phone']) {
+      const other = readNoticeText(tidyMailText(htmlToText(realNoticeHtml(REAL_FORMS.contact, { ...filled, message }, 'https://x.example/contact/', 'Olympic Peninsula Homes & Land, LLC')), 6000))
+      expect(other.answers.at(-1), message).toEqual({ label: 'Message', value: message })
+      expect(other.pageUrl).toBe('https://x.example/contact/')
+      expect(JSON.stringify(other.answers)).not.toMatch(/Powered by|©|Olympic/)
+    }
+    // Even with no "Sent from" line at all, a footer is not an answer.
+    expect(readNoticeAnswers(`Name\nPat Buyer\nEmail\npat@example.com\nMessage\nHello.\n${noticeFooter('Some Realty')}`).at(-1)).toEqual({ label: 'Message', value: 'Hello.' })
+  })
+
+  it("a visitor's own last line is never taken for the footer, and a planted page address is never taken for the page", () => {
+    const base = { full_name: 'Pat Buyer', email: 'pat@example.com' }
+    for (const message of ['Copyright question about your listing photos', 'Two things.\n© 2026 my photos', 'Is your site powered by fluent forms?']) {
+      expect(readNoticeText(asRead(REAL_FORMS.relocation, { ...base, message })).answers.at(-1), message).toEqual({ label: 'Message', value: message })
+    }
+    // Name and Email only, and an address that starts with the word "copyright": still a lead.
+    expect(readNotice({ subject: realSubject(REAL_FORMS.relocation, 'Pat', 'Home'), text: asRead(REAL_FORMS.relocation, { full_name: 'Pat', email: 'copyright@agency.example' }), fromOwn: true }, { ownAddresses: [AMY], formNames: [] })?.answers).toHaveLength(2)
+    // A page on somebody else's website, written into the message, with the notice's own line cut off after it.
+    const cut = `${REAL_FORMS.relocation.opening}\nName\nPat Buyer\nEmail\npat@example.com\nMessage\nHello\nSent from: https://evil.example/login`
+    const read = readNotice({ subject: realSubject(REAL_FORMS.relocation, 'Pat Buyer', 'Home'), text: cut, fromOwn: true }, { siteUrl: 'https://amysite.example', ownAddresses: [AMY], formNames: [] })!
+    expect(read.pageUrl).toBeNull()
+    expect(read.answers.at(-1)).toEqual({ label: 'Message', value: 'Hello\nSent from: https://evil.example/login' })
+    // A notice that names its page before its answers is still read.
+    expect(readNoticeText('New submission from your website.\nSent from: https://amysite.example/contact/\nName: Pat\nEmail: pat@example.com\nMessage: hi').answers).toHaveLength(3)
+    // A form on no page leaves an empty "Sent from:", which is not part of the message.
+    expect(readNoticeText('Name\nPat Buyer\nEmail\npat@example.com\nMessage\nHello.\nSent from:').answers.at(-1)).toEqual({ label: 'Message', value: 'Hello.' })
+  })
+
+  it('mail from her own address is a notice only with the signs of one together: the subject, the opening sentence, the page', () => {
+    const site = { ownAddresses: [AMY], formNames: ['Relocation inquiry'] }
+    const filled = { full_name: 'Pat Buyer', email: 'pat@example.com', message: 'Hello.' }
+    const real = { subject: realSubject(REAL_FORMS.relocation, 'Pat Buyer', 'Relocating'), text: asRead(REAL_FORMS.relocation, filled), fromOwn: true }
+    expect(readNotice(real, site)?.answers).toEqual(realAddonAnswers(REAL_FORMS.relocation, filled))
+    // Any two of the three will do (another tester's notice may be worded differently); one alone will not.
+    expect(readNotice({ ...real, subject: 'Relocation inquiry' }, site)).not.toBeNull()
+    const bare = 'Name\nPat Buyer\nEmail\npat@example.com\nMessage\nHello.'
+    expect(readNotice({ subject: real.subject, text: bare, fromOwn: true }, site)).toBeNull()
+    // Her own list of somebody's details, under a subject that names a form: hers, not a form's.
+    expect(readNotice({ subject: 'Relocation inquiry', text: bare, fromOwn: true }, site)).toBeNull()
+    expect(readNotice({ subject: 'Inspection request', text: 'Name: Joe Smith\nEmail: joe@plumb.example\nPhone: 360-555-0100', fromOwn: true }, site)).toBeNull()
+    // An opening sentence alone is not enough, and a page on some other website is no sign at all:
+    // her own note to a colleague about a buyer, with a listing's address in it, is hers.
+    const note = "Hi Joe, here are the buyer's details for Thursday.\nName: Pat Buyer\nEmail: pat@example.com\nPhone: 360-555-0100"
+    expect(readNotice({ subject: 'Inspection request', text: note, fromOwn: true }, site)).toBeNull()
+    expect(readNotice({ subject: 'Inspection request', text: `${note}\nSent from: https://www.zillow.example/homedetails/1`, fromOwn: true }, site)).toBeNull()
+    expect(readNotice({ subject: 'Inspection request', text: `${note}\nPage: https://amysite.example/listing/`, fromOwn: true }, site)).toBeNull()
+    // From the site's own sender (not her address) the layout alone still counts, as before.
+    expect(readNotice({ subject: 'Relocation inquiry', text: bare }, site)).not.toBeNull()
+  })
+
+  it('one notice held twice (in her inbox and among her sent mail, and in her second mailbox) is one submission, never two', async () => {
+    const filled = { full_name: 'Test Twocopies', email: 'test.twocopies@example.com', message: 'Hello.' }
+    const subject = realSubject(REAL_FORMS.relocation, filled.full_name, 'Relocating')
+    const text = asRead(REAL_FORMS.relocation, filled)
+    // Her second mailbox keeps the two copies as two separate messages; her main one has a third.
+    await arrive(
+      { id: 'copy-inbox', box: 'imap', min: 700, from: AMY, to: AMY, name: NOTICE_FROM_NAME, subject, text },
+      { id: 'copy-sent', box: 'imap', min: 700, from: AMY, to: AMY, out: true, name: NOTICE_FROM_NAME, subject, text },
+      { id: 'copy-main', min: 701, from: AMY, to: AMY, out: true, name: NOTICE_FROM_NAME, subject, text },
+    )
+    expect(await lookAtAll()).toBe('done')
+    expect(await listContacts(db, a, { q: 'test.twocopies@example.com' })).toHaveLength(1)
+    const alerts = (await alertsFor()).filter((x) => x.name === 'Test Twocopies')
+    // One "New lead", and no "Website form from" for the copies.
+    expect(alerts.map((x) => x.what)).toEqual(['new'])
+    expect((await getContact(db, a, (await contactByEmail('test.twocopies@example.com'))!.id))!.forms).toHaveLength(1)
+    // The same for someone already known: told once.
+    const before = (await alertsFor()).filter((x) => x.what === 'form_known' && x.name === 'Known Client').length
+    const known = { full_name: 'Known Client', email: 'known@example.com', message: 'Thinking of moving again.' }
+    await arrive(
+      { id: 'known-inbox', box: 'imap', min: 710, from: AMY, to: AMY, subject: realSubject(REAL_FORMS.relocation, 'Known Client', 'Relocating'), text: asRead(REAL_FORMS.relocation, known) },
+      { id: 'known-sent', box: 'imap', min: 710, from: AMY, to: AMY, out: true, subject: realSubject(REAL_FORMS.relocation, 'Known Client', 'Relocating'), text: asRead(REAL_FORMS.relocation, known) },
+    )
+    expect(await lookAtAll()).toBe('done')
+    expect((await alertsFor()).filter((x) => x.what === 'form_known' && x.name === 'Known Client')).toHaveLength(before + 1)
+    // A copy that reaches her second mailbox hours later, in a later turn, is still the same notice.
+    await arrive({ id: 'known-late', box: 'imap', min: 710 + 300, from: AMY, to: AMY, subject: realSubject(REAL_FORMS.relocation, 'Known Client', 'Relocating'), text: asRead(REAL_FORMS.relocation, known) })
+    expect(await lookAtAll()).toBe('done')
+    expect((await alertsFor()).filter((x) => x.what === 'form_known' && x.name === 'Known Client')).toHaveLength(before + 1)
+    // A real second form from the same person, with different answers, is still told.
+    await arrive({ id: 'known-again', min: 715, from: AMY, to: AMY, out: true, subject: realSubject(REAL_FORMS.relocation, 'Known Client', 'Relocating'), text: asRead(REAL_FORMS.relocation, { ...known, message: 'One more thing.' }) })
+    expect(await lookAtAll()).toBe('done')
+    expect((await alertsFor()).filter((x) => x.what === 'form_known' && x.name === 'Known Client')).toHaveLength(before + 2)
   })
 
   it("the Contact form's \"I'm interested in\" answer sets the kind: each of its four choices", async () => {
@@ -878,7 +982,7 @@ describe("her four real forms, in Fluent Forms' own wording", () => {
     clock = T0 + 600 * MIN
     const sentAt = Math.floor((T0 + 599 * MIN) / 1000)
     expect(await submit(siteKey, { entryId: 530, formName: 'Contact', submittedAt: sentAt, answers: person('Twoforms', 'test.twoforms@example.com') })).toBe('lead')
-    await arrive({ id: 'n-otherform', min: 600, from: SITE_SENDER, subject: 'Open house sign-in form', text: noticeText('Twoforms', 'test.twoforms@example.com') })
+    await arrive({ id: 'n-otherform', min: 600, from: 'wordpress@amysite.example', subject: 'Open house sign-in form', text: noticeText('Twoforms', 'test.twoforms@example.com') })
     expect(await lookAtAll()).toBe('done')
     expect((await getContact(db, a, (await contactByEmail('test.twoforms@example.com'))!.id))!.forms).toHaveLength(2)
     // Someone already in Contacts: the add-on's copy and the notice's copy of one submission raise one alert.

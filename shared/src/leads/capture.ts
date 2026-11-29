@@ -70,6 +70,8 @@ export async function captureLead(tx: InWorkspace, workspaceId: string, lead: Ne
 
 /** The add-on and the notice email may both bring one submission. Within this long of each other, from the same person on the same form, they are one. */
 const SAME_SUBMISSION_MS = 20 * 60_000
+/** Copies of one notice may reach her mailboxes hours apart (a slow forward). Within a day, the same notice is one. */
+const SAME_NOTICE_MS = 24 * 3_600_000
 
 export type TakeIn = 'lead' | 'joined' | 'card' | 'duplicate' | 'gone'
 
@@ -154,13 +156,26 @@ export async function takeInSubmission(deps: { db: Db; spotter?: Spotter | null 
   })
 }
 
-/** True when the other door has already brought this same submission. */
+/**
+ * True when this same submission has already been brought: by the other
+ * door, or by a second copy of its notice. A notice goes from her own
+ * address to her own address, so her mailbox may hold it twice (in the
+ * inbox and among sent mail), and her second mailbox may hold it too.
+ * Two notices with the very same answers, minutes apart, are one.
+ */
 async function sameAsAnother(tx: InWorkspace, s: typeof formSubmission.$inferSelect): Promise<boolean> {
-  const others = await tx
-    .select({ id: formSubmission.id, formName: formSubmission.formName, personEmail: formSubmission.personEmail, personPhone: formSubmission.personPhone, submittedAt: formSubmission.submittedAt })
+  const all = await tx
+    .select({ id: formSubmission.id, door: formSubmission.door, answers: formSubmission.answers, formName: formSubmission.formName, personEmail: formSubmission.personEmail, personPhone: formSubmission.personPhone, submittedAt: formSubmission.submittedAt })
     .from(formSubmission)
-    .where(and(ne(formSubmission.id, s.id), ne(formSubmission.door, s.door), eq(formSubmission.state, 'done'), sql`${formSubmission.submittedAt} between ${new Date(s.submittedAt.getTime() - SAME_SUBMISSION_MS)} and ${new Date(s.submittedAt.getTime() + SAME_SUBMISSION_MS)}`))
+    .where(and(ne(formSubmission.id, s.id), eq(formSubmission.state, 'done'), sql`${formSubmission.submittedAt} between ${new Date(s.submittedAt.getTime() - SAME_NOTICE_MS)} and ${new Date(s.submittedAt.getTime() + SAME_NOTICE_MS)}`))
   const plain = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  // Another copy of the same notice: the same form, from the same person, saying the same thing. (Compared by the
+  // person and their message as well as the whole answers, so two copies read a little differently are still one.)
+  const said = (answers: FormAnswer[]) => plain(personIn(answers).message ?? '')
+  const sameNotice = (o: (typeof all)[number]) =>
+    o.door === 'notice' && o.formName === s.formName && (JSON.stringify(o.answers) === JSON.stringify(s.answers) || (s.personEmail !== null && o.personEmail === s.personEmail && said(o.answers) !== '' && said(o.answers) === said(s.answers)))
+  if (s.door === 'notice' && all.some(sameNotice)) return true
+  const others = all.filter((o) => o.door !== s.door && Math.abs(o.submittedAt.getTime() - s.submittedAt.getTime()) <= SAME_SUBMISSION_MS)
   return others.some((o) => {
     const samePerson = (s.personEmail && o.personEmail === s.personEmail) || (!s.personEmail && !o.personEmail && s.personPhone && o.personPhone && phoneKey(o.personPhone) === phoneKey(s.personPhone))
     // The two doors may name one form differently (the form is called "Contact"; its notice says "Website message").
