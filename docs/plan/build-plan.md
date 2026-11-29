@@ -316,13 +316,28 @@ She is still sorting the older cards.
 [brief here](https://claude.ai/artifact/KhwNdDGR1ubux7Sa2j9mBJ). Build
 4 is ticked, so the build can start.
 
+**Build 5 status (Nov 28, 2026):** live. The add-on (version 1.1.0) is
+installed on the first tester's site through the WordPress Plugins
+screen, connected, and sending her four lead forms. The Lead Spotter
+was switched on for her mail at 6:47 PM Pacific. Tried on the live site
+by Eric and passed: each of the four forms became a lead within a
+minute with its answers on the page; with a form's tick off, its notice
+email alone made the lead; and one submission through both doors stayed
+one lead. The six test leads were removed afterwards. Not yet tried on
+the live system, proven by the tests only: the other lines of the
+"Done when" (a stranger's email becomes a lead and a newsletter does
+not; an email from someone with a waiting card raises nothing; a form
+from someone already known raises "Website form from [name]"; "Not a
+lead" teaches the address). The tick waits for those, or for Eric's
+word.
+
 ## Still needed, from whom, by which build
 
 | Needed | From | By build |
 | --- | --- | --- |
 | A contact-file export from her phone, if she wants phone-only contacts brought in | First tester | 4 |
 | A new Claude API workspace and key for SunnyDay, with a monthly limit | Eric | 4 |
-| OK to install the SunnyDay add-on on amyhempelrealty.com | Eric | 5 |
+| OK to install the SunnyDay add-on on amyhempelrealty.com (given and installed, Nov 28, 2026) | Eric | 5 |
 | An email sender for system mail at sunnydaycrm.com (Amazon SES) | Eric | 6 |
 | A sitting to read and correct the voice note | First tester | 7 |
 | One week of reading drafts on Suggest only | First tester | 8 and 9 |

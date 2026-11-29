@@ -70,6 +70,12 @@ worth is worth knowing about.
 These alerts have no **Not a lead** button, because you already know the
 person.
 
+## Where an alert goes
+
+An alert waits at the top of Contacts until you tap **Open**, **Done**
+or **Not a lead**. Then it goes away. The person stays on your Leads
+tab, and everything the alert said is on their page.
+
 ## What kind of lead
 
 Each of your forms says what the person wants. On your Contact form, the
@@ -80,6 +86,9 @@ a plain new inquiry for anything else.
 
 - **From your website** shows every answer from each form they filled in.
 - **Their story** shows "Came in as a new lead" and where from.
+- Where they came from shows twice, and it is one form, not two: once
+  under **From your website** above the answers, and once in **Their
+  story** under "Came in as a new lead".
 - **How they found you** says **Your website** for a form. For an email
   it says **Don't remember** unless the message plainly said. Change it
   when you know.

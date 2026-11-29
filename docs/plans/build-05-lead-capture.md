@@ -545,3 +545,10 @@ linked to a List Builder card or a household is left alone.
 Known and left: a test form sent under an address already in Contacts,
 or holding a waiting card, made no lead, so its alert and answers are
 not found by this (none of the six were sent that way).
+
+## The test leads removed (Nov 28, 2026)
+
+Run by Eric in the Shell of `sunnyday-app`, count first: 6 test leads
+and 6 website forms, all in workspace 2, then removed. Contacts shows
+none of them and no alerts; the Build my list card is unchanged. He
+cleared the test entries in Fluent Forms himself.
