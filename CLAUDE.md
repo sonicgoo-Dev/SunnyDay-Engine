@@ -319,6 +319,7 @@ npm run db:generate  # after changing shared/src/db/schema
 npm run invite -- someone@example.com
 npm run uninvite -- someone@example.com   # takes it away and signs them out
 npm run duplicates   # counts people in Contacts more than once; numbers only, changes nothing
+npm run remove-test-leads -- "Test Buyer"   # after trying a tester's add-on: counts those test leads; removes them only with --yes before the names
 ```
 
 ## The build routine

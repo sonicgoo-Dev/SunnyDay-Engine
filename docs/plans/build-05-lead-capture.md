@@ -210,12 +210,14 @@ After Eric's go-ahead, in this order, each its own yes:
   Cloudways: no access to the site or server was needed, and no key
   pair was made. Eric made the SunnyDay key in Settings and pasted it
   in himself; forms 3 to 6 are ticked; the settings page says Connected.
-- [ ] 20. Eric submits the four "Test" forms. Then Claude Code removes
-  the test leads from SunnyDay and gives Eric the steps to clear the
-  test entries in Fluent Forms. Since "Not a lead" no longer deletes,
-  removing the test leads is a one-time clean-up of those named "Test"
-  people only, run on Eric's yes.
-- [ ] 21. Switch the Lead Spotter on for the first tester's real mail.
+- [x] 20. Eric submitted the four "Test" forms (Nov 28, 2026): all four
+  arrived as described. Removing the test leads waits for his yes. Since
+  "Not a lead" no longer deletes, it is a one-time clean-up of those
+  named "Test" people only: `npm run remove-test-leads` (counts first;
+  removes only with `--yes`).
+- [x] 21. Lead Spotter switched on for the first tester's real mail:
+  `LEAD_CAPTURE=on` set by Eric on the worker, 6:47 PM Pacific,
+  Nov 28, 2026. The worker's start-up line confirmed it.
 - [ ] 22. Tracker ticked when the "Done when" passes.
 
 ## Review focus
@@ -509,3 +511,27 @@ look at with each new tester's site.
   read (decision 4). The notice reader is proven by two fresh tests
   after switch-on: one form with its tick taken off (the notice alone
   makes the lead), and one through both doors (one lead, not two).
+
+## The notice reader on real mail (Nov 28, 2026, after switch-on)
+
+Both passed, tried by Eric on the live site:
+
+- **The notice alone.** Buyer inquiry's tick taken off in the add-on, a
+  form sent as "Test Notice": a "New lead · Buyer" appeared, its source
+  ending "(read from its notice email)". The reader matches a real
+  notice as SunnyDay's own mailbox reading gets it.
+- **Both doors.** The Contact form sent as "Test Both" with every form
+  ticked: one lead within a minute, and ten minutes later still one
+  alert, one person and one entry under "From your website". The add-on
+  calls the form "Contact" and the notice "Website message"; they were
+  matched as one submission.
+
+## Removing the test leads
+
+`shared/src/scripts/test-leads.ts`, run as `npm run remove-test-leads`.
+It is the only code that takes a contact away before Build 22, and it is
+held narrow: only names given exactly that start with "Test ", only
+people who came in as a lead from a website form, one workspace at a
+time behind the wall. Without `--yes` it only counts. It prints numbers
+and the test names it was given. `shared/test/test-leads.test.ts` holds
+it to that.
