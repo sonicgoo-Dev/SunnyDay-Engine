@@ -326,6 +326,12 @@ State the server keeps (database pool, ready flag) hangs off one
 - **"What is this?" on a screen with nothing built** is answered by the
   app itself (`answerWithoutAsking`): "That isn't available yet", with
   no AI call. Every other question goes to the help pages.
+- **The screen she is on never decides whether a how-to is answered.**
+  Learned Nov 28, 2026: a line in `job.md` saying an unbuilt screen is
+  "not available, whatever is asked" made the AI refuse "How do I
+  connect my Gmail?" from Today. The job, the examples and the line the
+  AI is given about where she is (`guidePrompt`) now all say the
+  opposite, and the try list asks a how-to from every unbuilt screen.
 - **The Guide never says him or her** about a contact, and opens with
   "I can show you how to search." only when asked to find her own data.
   These two rest on `agents/guide/job.md`; `npm run guide:try` marks a

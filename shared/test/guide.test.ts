@@ -177,6 +177,50 @@ describe('a screen with nothing built', () => {
   })
 })
 
+describe('the screen she is standing on never decides whether a how-to can be answered', () => {
+  const unbuilt = GUIDE_SCREENS.filter((s) => !builtScreens(pages).includes(s))
+  const HOW_TOS = ['How do I connect my Gmail?', 'How do I put this on my phone like an app?', 'How do I add a contact?', 'How do I search for someone?', 'How does Build my list work?', 'How do I change the AI spending limit?', 'Where do I connect my website?', 'What is Build my list?', 'What does the Add button do?', 'How do I use this on my phone?']
+
+  it('the app\'s own shortcut lets every how-to through, from every unbuilt screen', () => {
+    for (const screen of unbuilt) for (const q of HOW_TOS) expect(answerWithoutAsking(q, screen, pages), `${screen}: ${q}`).toBeNull()
+  })
+
+  it('"What can I do here?" and its like are the only questions it answers itself', () => {
+    for (const screen of unbuilt) for (const q of ['What is this?', 'What can I do here?', 'What does this screen do?']) expect(answerWithoutAsking(q, screen, pages)?.said, `${screen}: ${q}`).toBe('not_available')
+  })
+
+  it('the AI is told so each time, on a screen with nothing built, and is not told it is somewhere that changes the answer', () => {
+    for (const screen of unbuilt) {
+      const prompt = guidePrompt({ question: 'How do I connect my Gmail?', screen, place: `the ${screen} screen` }, pages)
+      expect(prompt, screen).toMatch(/does not change the answer/)
+      expect(prompt, screen).toMatch(/as you would from any other screen/)
+    }
+    const built = guidePrompt({ question: 'How do I move them?', screen: 'Contacts', place: 'a person’s page' }, pages)
+    expect(built).toContain('Contacts')
+    expect(built).toContain('a person’s page')
+  })
+
+  it('the job description says it too, and no longer says "whatever is asked"', () => {
+    const job = readFileSync(fileURLToPath(new URL('../../agents/guide/job.md', import.meta.url)), 'utf8')
+    expect(job).not.toMatch(/whatever is asked/)
+    expect(job).toMatch(/never decides whether a how-to question can be answered/)
+    const examples = readFileSync(fileURLToPath(new URL('../../agents/guide/examples.md', import.meta.url)), 'utf8')
+    expect(examples).toMatch(/Asked from Today: "How do I connect my Gmail\?"\n- kind: answer/)
+    expect(examples).toMatch(/Asked from Today: "How do I connect my Gmail\?" and the reply is not_available/)
+  })
+
+  it('the try list asks a how-to from every unbuilt screen, more from Today, and "What can I do here?" on each', () => {
+    for (const s of unbuilt) {
+      const at = s === 'Today' ? '/' : `/${s.toLowerCase()}`
+      expect(TRY_SET.some((c) => c.at === at && c.said === 'answer' && c.page), `a how-to from ${s}`).toBe(true)
+      expect(TRY_SET.find((c) => c.at === at && c.ask === 'What can I do here?'), s).toMatchObject({ said: 'not_available' })
+    }
+    for (const q of ['How do I connect my Gmail?', 'How do I put this on my phone like an app?', 'How do I search for someone?', 'How does Build my list work?', 'How do I change the AI spending limit?']) expect(TRY_SET.find((c) => c.at === '/' && c.ask === q), q).toMatchObject({ said: 'answer' })
+    // No question on the list is cut short by the shortcut unless "not available" is the right reply.
+    for (const c of TRY_SET) if (c.said !== 'not_available') expect(answerWithoutAsking(c.ask, whereIs(c.at).screen, pages), c.ask).toBeNull()
+  })
+})
+
 describe('the Guide\'s job, as it is written down', () => {
   const told = ['job.md', 'examples.md'].map((f) => readFileSync(fileURLToPath(new URL(`../../agents/guide/${f}`, import.meta.url)), 'utf8')).join('\n')
 

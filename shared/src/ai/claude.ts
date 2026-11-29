@@ -281,8 +281,16 @@ export const NO_GUIDE_ANSWER: GuideRaw = { said: 'no_answer', intro: '', steps: 
 export const guideLibrary = (pages: GuideInput['pages']): string => ['<help_pages>', ...pages.map((p) => `<page path="${p.path}">\n${p.text}\n</page>`), '</help_pages>'].join('\n\n')
 
 /** What is sent for one question: where she is, and what she asked. */
-export function guidePrompt(input: Pick<GuideInput, 'question' | 'screen' | 'place'>): string {
-  return [`<where>She is on ${input.screen ? `the ${input.screen} screen (${input.place})` : 'a page that is not one of the nine screens'}.</where>`, '<question>', input.question, '</question>'].join('\n')
+export function guidePrompt(input: Pick<GuideInput, 'question' | 'screen' | 'place'>, pages: GuideInput['pages'] = []): string {
+  // A screen with nothing built has no screen page. Being on it must never turn a how-to into "not available":
+  // the app itself answers "What is this?" there, so everything that reaches the AI from it is answered as from anywhere.
+  const built = input.screen !== null && pages.some((p) => p.path === `screens/${input.screen!.toLowerCase()}.md`)
+  const where = !input.screen
+    ? 'The question is asked from a page that is not one of the nine screens.'
+    : built || pages.length === 0
+      ? `The question is asked from the ${input.screen} screen (${input.place}). This matters only when the question is about the screen itself, such as "What is this?", or says "this", "here" or "them".`
+      : `The question is asked from the ${input.screen} screen. That does not change the answer: answer the question from the help pages exactly as you would from any other screen.`
+  return [`<where>${where}</where>`, '<question>', input.question, '</question>'].join('\n')
 }
 
 /** The real thing: one request to Claude for one question. Made only when a key is set in the host's settings. */
@@ -299,7 +307,7 @@ export function claudeGuide(apiKey: string): GuideAsker {
           { type: 'text', text: input.job },
           { type: 'text', text: guideLibrary(input.pages), cache_control: { type: 'ephemeral' } },
         ],
-        messages: [{ role: 'user', content: guidePrompt(input) }],
+        messages: [{ role: 'user', content: guidePrompt(input, input.pages) }],
         output_config: { effort: 'low', format: zodOutputFormat(guideOutput) },
       })
     } catch (err) {

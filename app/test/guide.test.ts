@@ -188,9 +188,15 @@ describe('asking', () => {
     })
     for (const address of ['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents']) expect((await guide.ask(agent.me, { question: 'What is this?', address })).said, address).toBe('not_available')
     expect(handed).toHaveLength(0)
-    // A how-to asked from the same screen still goes to the help pages.
-    await guide.ask(agent.me, { question: 'How do I search?', address: '/' })
-    expect(handed).toHaveLength(1)
+    // A how-to asked from any of those screens still goes to the help pages, and its steps are shown.
+    handed.length = 0
+    guide.setGuideAsker(async (input) => {
+      handed.push(input)
+      return { result: searchSteps, costDollars: 0.004 }
+    })
+    const from = ['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents']
+    for (const address of from) expect((await guide.ask(agent.me, { question: 'How do I connect my Gmail?', address })).said, address).toBe('answer')
+    expect(handed).toHaveLength(from.length)
   })
 
   it('"Take me there" is the help page\'s own screen, whatever screen the AI named', async () => {

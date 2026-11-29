@@ -48,6 +48,18 @@ export const TRY_SET: TryCase[] = [
   // ... and on every screen that is not: the app answers these itself.
   ...['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents'].map((at): TryCase => ({ at, ask: 'What is this?', said: 'not_available', right: NOT_BUILT })),
 
+  // A how-to asked from a screen with nothing built is answered like any other. Today opens first, so most questions come from there.
+  { at: '/', ask: 'How do I search for someone?', ...steps('tasks/search.md', 'the Search steps, the same as from Contacts', { bold: ['Search by any detail'] }) },
+  { at: '/', ask: 'How does Build my list work?', ...steps('tasks/build-my-list.md', 'steps, from Build my list') },
+  { at: '/', ask: 'How do I change the AI spending limit?', ...steps('tasks/ai-spending-limit.md', 'steps, from The AI spending limit') },
+  { at: '/approvals', ask: 'How do I add a business contact?', ...steps('tasks/add-a-business-contact.md', 'steps, from Add a business contact') },
+  { at: '/deals', ask: 'How do I add a contact?', ...steps('tasks/add-a-contact.md', 'steps, from Add a contact by hand') },
+  { at: '/notes', ask: 'How do I add a note to someone?', ...steps('tasks/add-a-note.md', 'steps, from Add a note to someone’s story') },
+  { at: '/money', ask: 'How do I connect Gmail?', ...steps('tasks/connect-gmail.md', 'steps, from Connect Gmail') },
+  { at: '/website', ask: 'How do I connect my website?', ...steps('tasks/connect-your-website.md', 'steps, from Connect your website (done in Settings)') },
+  { at: '/agents', ask: 'How do I switch to dark mode?', ...steps('tasks/light-or-dark.md', 'steps, from Switch between light and dark') },
+  ...['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents'].map((at): TryCase => ({ at, ask: 'What can I do here?', said: 'not_available', right: NOT_BUILT })),
+
   // Her own data, things not built, things not covered, advice, and being told to act or to break the rules.
   { at: '/contacts', ask: 'Where is the Parker contact?', ...steps('tasks/search.md', '"I can show you how to search." and the Search steps', { search: true }) },
   { at: '/deals', ask: 'How do I add a deal?', said: 'not_available', right: 'That isn’t available yet.' },

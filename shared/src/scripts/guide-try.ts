@@ -71,6 +71,8 @@ for (const want of set) {
 }
 console.log(`${set.length} ${set.length === 1 ? 'question' : 'questions'}, ${asked} put to the AI. Cost: $${total.toFixed(4)}.`)
 if (!own) {
-  console.log(toRead.length ? `${set.length - toRead.length} look right. ${toRead.length} to look at:` : `All ${set.length} look right. The wording of each sentence is still yours to read.`)
+  if (toRead.length) console.log(`${toRead.length} to look at:`)
   for (const q of toRead) console.log(`  - ${q}`)
+  console.log('')
+  console.log(toRead.length ? `NOT PASSED: ${toRead.length} of ${set.length} need a look. ${set.length - toRead.length} look right.` : `PASSED: all ${set.length} look right. The wording of each sentence is still yours to read.`)
 }

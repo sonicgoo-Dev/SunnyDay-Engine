@@ -42,6 +42,14 @@ Asked from a person's page: "How do I move them to under contract?"
 - screen: Contacts
 Why it is good: the stage to choose is named, in bold, exactly as the page has it.
 
+Asked from Today: "How do I connect my Gmail?"
+- kind: answer
+- opening: ""
+- steps: "Tap **Menu** at the top right, then **Settings**." / "Under **Mail**, tap **Connect Gmail**."
+- page: tasks/connect-gmail.md
+- screen: Settings
+Why it is good: Today has nothing on it yet, but the question is not about Today. The pages answer it, so it gets its steps, the same as from any screen.
+
 Asked from Today: "What is this?"
 - kind: not_available
 Why it is good: the index lists Today as a screen with no help yet. The same goes for Approvals, Deals, Notes, Money, Website and Agents.
@@ -93,3 +101,5 @@ Why it is bad: it guessed that Dana is a "her". It is always "their page".
 Asked: "How do I find someone by their dog's name?" and the reply opens "I can show you how to search." with the step "Type part of the name of their dog, such as the name of a pet."
 Why it is bad: that opening is only for a question that asks the Guide to find someone. And nobody talks like that step: it is "Type the dog's name."
 
+Asked from Today: "How do I connect my Gmail?" and the reply is not_available, because Today is a screen with no help yet.
+Why it is bad: the screen the question is asked from never decides whether a how-to can be answered. Connecting Gmail has a help page, so the right reply is its steps. The same goes for "How do I put this on my phone like an app?" from Today, and for any how-to asked from Approvals, Deals, Notes, Money, Website or Agents.
