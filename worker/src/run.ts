@@ -9,6 +9,8 @@ import {
   LEAD_FORM,
   LEAD_LOOK,
   LIST_THINK,
+  MORNING_EMAIL,
+  NOTE_SORT,
   READ_EVERY_MINUTES,
   READ_MAILBOX,
   claimNext,
@@ -20,6 +22,8 @@ import {
   finish,
   withoutValues,
   giveUpOnPart,
+  morningGaveUp,
+  morningRounds,
   pickUpLeftOutMail,
   postpone,
   queueLooks,
@@ -34,7 +38,10 @@ import {
   readRunPage,
   readRunPeople,
   requeueStale,
+  resumeNotes,
   resumePausedRuns,
+  sendMorningEmail,
+  sortNote,
   sortRun,
   thinkBatch,
   tidyFinished,
@@ -47,6 +54,10 @@ import {
   type ImapWindowReader,
   type Job,
   type ListDeps,
+  type MailSender,
+  type MorningDeps,
+  type NoteDeps,
+  type Sorter,
   type Spotter,
   type Thinker,
   type WorkerSettings,
@@ -63,8 +74,17 @@ export type WorkerDeps = {
   thinker?: Thinker | null
   /** The AI the Lead Spotter asks (Build 5). Null when no key is set. */
   spotter?: Spotter | null
+  /** The AI the Note Sorter asks (Build 6). Null when no key is set. */
+  sorter?: Sorter | null
+  /** The sender of system mail (Build 6). Null when Amazon SES is not set up in the host's settings. */
+  sender?: MailSender | null
   log?: (line: string) => void
 }
+
+/** The Note Sorter runs only when switched on in the host's settings (NOTE_SORTER=on). */
+const noteDeps = (deps: WorkerDeps): NoteDeps => ({ db: deps.db, sorter: deps.sorter ?? null, on: deps.settings.NOTE_SORTER === 'on' })
+/** The morning email goes out only when switched on in the host's settings (MORNING_EMAIL=on) and the sender is set up. */
+export const morningDeps = (deps: WorkerDeps): MorningDeps => ({ db: deps.db, sender: deps.sender ?? null, on: deps.settings.MORNING_EMAIL === 'on', from: deps.settings.MORNING_EMAIL_FROM, appUrl: deps.settings.APP_URL })
 
 const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000)
 
@@ -77,9 +97,32 @@ class AiDidNotAnswer extends Error {
   }
 }
 
+/** The sender did not take the morning email. Kept and logged as a kind of failure only. */
+class MailDidNotGo extends Error {
+  constructor(cause: unknown) {
+    super('the sender did not take the email')
+    this.name = cause instanceof Error ? cause.name : 'MailDidNotGo'
+  }
+}
+
 /** Does one job. Throws if it failed; the caller records that and retries later. */
 async function doJob(deps: WorkerDeps, j: Job): Promise<void> {
   const s = deps.settings
+  // Build 6. Neither of these reads a mailbox, so neither needs the connection key.
+  if (j.kind === NOTE_SORT) {
+    // The job holds the note's id only. An error from the AI could carry her words: only its kind is kept.
+    await sortNote(noteDeps(deps), j.workspaceId, String(j.payload.noteId ?? '')).catch((err: unknown) => {
+      throw new AiDidNotAnswer(err)
+    })
+    return finish(deps.db, j.id)
+  }
+  if (j.kind === MORNING_EMAIL) {
+    // An error from the sender could carry an address: only its kind is kept.
+    await sendMorningEmail(morningDeps(deps), j.workspaceId, String(j.payload.day ?? '')).catch((err: unknown) => {
+      throw new MailDidNotGo(err)
+    })
+    return finish(deps.db, j.id)
+  }
   if (!s.CONNECTION_KEY) throw new Error('CONNECTION_KEY is not set, so mailboxes cannot be read')
   const mailboxId = String(j.payload.mailboxId ?? '')
   const runId = String(j.payload.runId ?? '')
@@ -228,6 +271,9 @@ async function afterGivingUp(deps: WorkerDeps, j: Job): Promise<void> {
   if (j.kind === LIST_READ) return giveUpOnPart(deps.db, j.workspaceId, runId, String(j.payload.mailboxId ?? ''))
   if (j.kind === LIST_PEOPLE) return giveUpOnPart(deps.db, j.workspaceId, runId, GOOGLE_PART)
   // Lead capture never stalls for good either: a look or a form that kept failing is tried again in an hour. Nothing is lost meanwhile.
+  // Build 6. A note is never lost: housekeeping queues it again. A morning email that could not go is marked, so Settings can say so.
+  if (j.kind === NOTE_SORT) return
+  if (j.kind === MORNING_EMAIL) return morningGaveUp(deps.db, j.workspaceId, String(j.payload.day ?? ''))
   if (j.kind === LEAD_LOOK) return enqueue(deps.db, { workspaceId: j.workspaceId, kind: LEAD_LOOK, dedupe: 'look', runAt: minutesFromNow(60) })
   if (j.kind === LEAD_FORM) {
     const submissionId = String(j.payload.submissionId ?? '')
@@ -253,6 +299,8 @@ export async function keepHouse(deps: WorkerDeps): Promise<void> {
     await tidyListMail(deps.db, w.id)
     // Lead capture (Build 5): a form whose job was lost is handed over again; paused looks start again when the limit allows.
     await ensureFormJobs(deps.db, w.id)
+    // Notes (Build 6): one whose job was lost is queued again, and paused ones start again when the Sorter can run.
+    await resumeNotes(noteDeps(deps), w.id)
     if (deps.settings.LEAD_CAPTURE === 'on') {
       await queueLooks(deps.db, w.id)
       await resumePausedLooks({ db: deps.db, spotter: deps.spotter ?? null }, w.id)

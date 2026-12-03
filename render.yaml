@@ -77,3 +77,23 @@ services:
       # Build 5: "on" lets the Lead Spotter look at new mail. Typed in by hand, on Eric's go-ahead.
       - key: LEAD_CAPTURE
         sync: false
+      # Build 6: "on" lets the Note Sorter sort her notes. Typed in by hand, on Eric's go-ahead.
+      - key: NOTE_SORTER
+        sync: false
+      # Build 6: "on" lets the morning email go out. Typed in by hand, on Eric's go-ahead.
+      - key: MORNING_EMAIL
+        sync: false
+      # Build 6: the sender of system mail (Amazon SES): SunnyDay's own region, configuration set and key.
+      - key: SES_REGION
+        sync: false
+      - key: SES_CONFIGURATION_SET
+        sync: false
+      - key: SES_ACCESS_KEY_ID
+        sync: false
+      - key: SES_SECRET_ACCESS_KEY
+        sync: false
+      - key: MORNING_EMAIL_FROM
+        sync: false
+      # Build 6: the app's address, for the link in the morning email.
+      - key: APP_URL
+        value: https://app.sunnydaycrm.com

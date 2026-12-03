@@ -64,6 +64,23 @@ const workerSchema = schema.pick({ DATABASE_URL: true, SENTRY_DSN: true, CONNECT
   // Lead capture from mail (Build 5): "on" lets the Lead Spotter look at new mail, from that moment on.
   // Empty = off. Set by hand in the host's settings, on Eric's go-ahead. Website forms do not depend on it.
   LEAD_CAPTURE: z.enum(['', 'on']).default(''),
+  // The Note Sorter (Build 6): "on" lets it sort her notes. Empty = off: a note is saved and waits, and the screen says so.
+  // Set by hand in the host's settings, on Eric's go-ahead, after it has been tried on made-up notes.
+  NOTE_SORTER: z.enum(['', 'on']).default(''),
+  // The morning email (Build 6): "on" lets it go out. Empty = off. Set by hand, on Eric's go-ahead.
+  MORNING_EMAIL: z.enum(['', 'on']).default(''),
+  // The sender of system mail: Amazon SES. The region is read only from here; none is written into the code.
+  // Empty = no sender: nothing is sent, and Settings says the morning email is not switched on yet.
+  SES_REGION: z.string().default('').refine((v) => v === '' || /^[a-z]{2}(-[a-z]+)+-\d$/.test(v), 'must be an Amazon region, such as us-west-2'),
+  // SunnyDay's own configuration set in Amazon SES, shared with nothing else.
+  SES_CONFIGURATION_SET: z.string().default(''),
+  // A key that can send only from SunnyDay's own domain. Never Oomph Engine's or PlainSend's (rule 9).
+  SES_ACCESS_KEY_ID: z.string().default(''),
+  SES_SECRET_ACCESS_KEY: z.string().default(''),
+  // Who the morning email is from: "SunnyDay <today@sunnydaycrm.com>".
+  MORNING_EMAIL_FROM: z.string().default('').refine((v) => v === '' || /^(.+ <[^<>\s@]+@[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+)$/.test(v), 'must be an address, such as SunnyDay <today@sunnydaycrm.com>'),
+  // The app's own address, for the link in the morning email. No slash at the end.
+  APP_URL: z.string().default('').refine((v) => v === '' || (z.string().url().safeParse(v).success && !v.endsWith('/')), 'must be an address with no slash at the end'),
 })
 export type WorkerSettings = z.infer<typeof workerSchema>
 
