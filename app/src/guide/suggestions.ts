@@ -6,8 +6,10 @@ import type { GuideScreen } from './guide.schema'
 const ANYWHERE = ['How do I add a contact?', 'How do I connect my Gmail?', 'How do I put SunnyDay on my home screen?']
 
 const FOR_SCREEN: Partial<Record<GuideScreen, string[]>> = {
+  Today: ['What is this?', 'How do I add a note?', 'What does Wrote to you mean?', 'How do I change my morning email?'],
+  Notes: ['What is this?', 'How do I add a note?', 'How do I file a note?', 'How do I change who a note is about?'],
   Contacts: ['What is this?', 'How do I add a contact?', 'How do I search for someone?', 'How does Build my list work?'],
-  Settings: ['What is this?', 'How do I connect my Gmail?', 'How do I change the AI spending limit?', 'How do I connect my website?'],
+  Settings: ['What is this?', 'How do I connect my Gmail?', 'How do I change my morning email?', 'How do I change the AI spending limit?'],
 }
 
 const FOR_PLACE: Record<string, string[]> = {

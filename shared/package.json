@@ -26,6 +26,7 @@
     "uninvite": "node dist/scripts/uninvite.js",
     "duplicates": "node dist/scripts/duplicates.js",
     "guide:try": "node dist/scripts/guide-try.js",
+    "notes:try": "node dist/scripts/notes-try.js",
     "remove-test-leads": "node dist/scripts/remove-test-leads.js"
   },
   "dependencies": {

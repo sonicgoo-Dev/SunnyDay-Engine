@@ -182,6 +182,39 @@ describe('the morning email in Settings', () => {
   })
 })
 
+describe('the help pages name the buttons exactly as the screens do', () => {
+  const src = (f: string) => readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8')
+  const help = (f: string) => readFileSync(fileURLToPath(new URL(`../../docs/help/${f}`, import.meta.url)), 'utf8').replace(/\s+/g, ' ')
+  const NAMES: Array<[screen: string, page: string, names: string[]]> = [
+    ['notes/note-panel.tsx', 'tasks/add-a-note.md', ['Save note', 'Go to Notes', 'Add another note', 'Close']],
+    ['notes/notes-screen.tsx', 'tasks/file-a-note.md', ['Yes', 'No', 'Change', 'Pick a different person', 'Which part of their page', 'The words to save', 'Yes, save it', 'Add a new person', 'Keep as a note on its own', 'File it myself', 'Waiting to be filed', 'Filed, by person', 'Notes on their own']],
+    ['notes/notes-screen.tsx', 'screens/notes.md', ['Waiting to be filed', 'Filed, by person', 'Notes on their own', 'Yes', 'No', 'Change', 'File it myself', 'Pick a person']],
+    ['today/today-screen.tsx', 'screens/today.md', ['Open Notes', 'Open Build my list', 'Open', 'Done']],
+    ['today/today-screen.tsx', 'tasks/wrote-to-you.md', ['Open', 'Done']],
+    ['settings/settings-screen.tsx', 'tasks/morning-email.md', ['Morning email', 'Send me the morning email', 'Time', 'Days', 'Your time zone', 'Save morning email']],
+    ['frame/frame.tsx', 'tasks/add-a-note.md', ['Note', 'Add']],
+  ]
+
+  it('every name a help page puts in bold for these screens is on the screen, word for word', () => {
+    for (const [screen, page, names] of NAMES) {
+      for (const name of names) {
+        expect(src(screen), `${screen} shows "${name}"`).toContain(name)
+        expect(help(page), `${page} has **${name}**`).toContain(`**${name}**`)
+      }
+    }
+  })
+
+  it('the four headings on Today, the quiet sentence and the "no days" sentence are the app\'s own words in the help', async () => {
+    const { NOTHING_TODAY, NO_DAYS, TODAY_HEADINGS, NOTE_PARTS } = await import('@sunnyday/shared/rules')
+    for (const heading of Object.values(TODAY_HEADINGS)) expect(help('screens/today.md')).toContain(`**${heading}**`)
+    expect(help('screens/today.md')).toContain(`**${NOTHING_TODAY}**`)
+    expect(help('tasks/morning-email.md')).toContain(`**${NO_DAYS}**`)
+    // Every part of a page a fact can go to is named in the help, in bold, as the screen names it.
+    for (const p of NOTE_PARTS) expect(help('tasks/file-a-note.md'), p.label).toContain(`**${p.label}**`)
+    expect(help('tasks/file-a-note.md')).toContain('**from your note on**')
+  })
+})
+
 describe('the words on the screens', () => {
   const read = (f: string) => readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8')
   /** What she reads: the text between tags and inside quotes, with the code's own comments taken out. */

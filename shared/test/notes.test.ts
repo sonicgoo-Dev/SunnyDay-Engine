@@ -17,6 +17,7 @@ import { keepOnItsOwn, sayNoToFact, sayYesToFact } from '../src/notes/file.js'
 import { NOTE_PARTS, factYes, holdToTheNote, newNoteInput, type SorterFact } from '../src/notes/rules.js'
 import { NOTE_SORTER, fileByHand, resumeNotes, sortNote, type NoteDeps } from '../src/notes/sort.js'
 import { NOTE_SORT, NoteRefused, notesView, saveNote } from '../src/notes/store.js'
+import { NOTE_TRY_SET, noteLooksWrong } from '../src/notes/try-set.js'
 import { whoIsIn } from '../src/notes/who.js'
 import { openTestDb } from './db.js'
 
@@ -462,5 +463,34 @@ describe('the Note Sorter is an agent built the usual way', () => {
     expect((await inWorkspace(db, a, (tx) => tx.select().from(aiSpend))).some((s) => s.agent === NOTE_SORTER)).toBe(true)
     const { people } = await inWorkspace(db, a, (tx) => whoIsIn(tx, 'Dana Li can close in 21 days', null))
     expect(people).toMatchObject([{ contactId: lender, kind: 'business contact' }])
+  })
+})
+
+describe('THE NOTE SORTER RUNS ON MADE-UP NOTES FIRST (npm run notes:try)', () => {
+  it('the try list holds only made-up notes, each with its right answer stated, and every part it expects is real', () => {
+    expect(NOTE_TRY_SET.length).toBeGreaterThanOrEqual(10)
+    const parts = NOTE_PARTS.map((p) => p.key as string)
+    for (const t of NOTE_TRY_SET) {
+      expect(t.right.length, t.note).toBeGreaterThan(10)
+      for (const w of t.want ?? []) expect(parts, t.note).toContain(w.part)
+      for (const w of t.want ?? []) if (typeof w.person === 'number') expect(t.people.map((p) => p.n), t.note).toContain(w.person)
+      expect(t.note).not.toMatch(/@|amyhempel|hempel/i)
+    }
+  })
+
+  it('an answer is marked wrong for a guess, a left-out fact, the wrong person, or being thrown away by the check', () => {
+    const [parkers, cell] = NOTE_TRY_SET
+    const good = holdToTheNote([fact('Has a golden retriever named Biscuit', 1), fact('Their daughter starts college in the fall', 1)], parkers!.note, [1, 2])
+    expect(noteLooksWrong(parkers!, good)).toEqual([])
+    expect(noteLooksWrong(parkers!, good.slice(0, 1)).join(' ')).toMatch(/found 1 fact/)
+    expect(noteLooksWrong(parkers!, holdToTheNote([fact('Has a dog and wants a fenced yard', 1)], parkers!.note, [1, 2]))).toEqual(['the whole answer was thrown away by the check, so she would place this note by hand'])
+    const wrongPerson = holdToTheNote([fact('New cell is 360-555-0142', null, 'phone', { value: '360-555-0142' }), fact('Likes a call after six', 1, 'reach')], cell!.note, [1])
+    expect(noteLooksWrong(cell!, wrongPerson).join(' ')).toMatch(/no fact goes to "phone" for person 1/)
+  })
+
+  it('the script asks nothing and spends nothing without a key, and never opens the database', () => {
+    const script = readFileSync(fileURLToPath(new URL('../src/scripts/notes-try.ts', import.meta.url)), 'utf8')
+    expect(script).toMatch(/if \(!key\) \{[\s\S]*process\.exit\(0\)/)
+    expect(script).not.toMatch(/openDb|DATABASE_URL|inWorkspace/)
   })
 })

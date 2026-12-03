@@ -45,7 +45,7 @@ describe('the help folder, as the Guide reads it', () => {
   })
 
   it('the screens with something built are the ones with a screen page', () => {
-    expect(builtScreens(pages)).toEqual(['Contacts', 'Settings'])
+    expect(builtScreens(pages)).toEqual(['Today', 'Contacts', 'Notes', 'Settings'])
   })
 
   it('the index names each screen that has no help yet, so "not available" has a source', () => {
@@ -233,7 +233,7 @@ describe('a screen with nothing built', () => {
   const unbuilt = GUIDE_SCREENS.filter((s) => !builtScreens(pages).includes(s))
 
   it('"What is this?" there is "That isn\'t available yet", said by the app itself, on every screen the index lists as having no help yet', () => {
-    expect(unbuilt).toEqual(['Today', 'Approvals', 'Deals', 'Notes', 'Money', 'Website', 'Agents'])
+    expect(unbuilt).toEqual(['Approvals', 'Deals', 'Money', 'Website', 'Agents'])
     for (const screen of unbuilt) {
       for (const q of ['What is this?', 'what is this', 'What’s this?', "what's this screen", 'What is this page for?', 'What can I do here?', 'what do I do here', 'What does this screen do?', `What is the ${screen} screen?`, `what is ${screen} for`]) {
         expect(answerWithoutAsking(q, screen, pages), `${screen}: ${q}`).toMatchObject({ said: 'not_available', intro: NOT_AVAILABLE, steps: [], goTo: null })
@@ -242,8 +242,8 @@ describe('a screen with nothing built', () => {
   })
 
   it('any other question there still goes to the help pages, and a built screen is never cut short', () => {
-    for (const q of ['How do I add a contact?', 'What is this button for?', 'Where do I connect my Gmail?', 'What is a stage?']) expect(answerWithoutAsking(q, 'Today', pages), q).toBeNull()
-    for (const screen of ['Contacts', 'Settings', null] as const) expect(answerWithoutAsking('What is this?', screen, pages)).toBeNull()
+    for (const q of ['How do I add a contact?', 'What is this button for?', 'Where do I connect my Gmail?', 'What is a stage?']) expect(answerWithoutAsking(q, 'Deals', pages), q).toBeNull()
+    for (const screen of ['Today', 'Notes', 'Contacts', 'Settings', null] as const) expect(answerWithoutAsking('What is this?', screen, pages)).toBeNull()
   })
 })
 
@@ -275,13 +275,13 @@ describe('the screen she is standing on never decides whether a how-to can be an
     expect(job).not.toMatch(/whatever is asked/)
     expect(job).toMatch(/never decides whether a how-to question can be answered/)
     const examples = readFileSync(fileURLToPath(new URL('../../agents/guide/examples.md', import.meta.url)), 'utf8')
-    expect(examples).toMatch(/Asked from Today: "How do I connect my Gmail\?"\n- kind: answer/)
-    expect(examples).toMatch(/Asked from Today: "How do I connect my Gmail\?" and the reply is not_available/)
+    expect(examples).toMatch(/Asked from Deals: "How do I connect my Gmail\?"\n- kind: answer/)
+    expect(examples).toMatch(/Asked from Deals: "How do I connect my Gmail\?" and the reply is not_available/)
   })
 
   it('the try list asks a how-to from every unbuilt screen, more from Today, and "What can I do here?" on each', () => {
     for (const s of unbuilt) {
-      const at = s === 'Today' ? '/' : `/${s.toLowerCase()}`
+      const at = `/${s.toLowerCase()}`
       expect(TRY_SET.some((c) => c.at === at && c.said === 'answer' && c.page), `a how-to from ${s}`).toBe(true)
       expect(TRY_SET.find((c) => c.at === at && c.ask === 'What can I do here?'), s).toMatchObject({ said: 'not_available' })
     }
@@ -315,7 +315,9 @@ describe('the try list (npm run guide:try)', () => {
 
   it('holds the five cases Eric found, with the right reply for each', () => {
     expect(asked('How do I move them to under contract?')).toMatchObject({ said: 'answer', page: 'tasks/move-a-stage.md', bold: ['Under contract'] })
-    expect(asked('What is this?', '/')).toMatchObject({ said: 'not_available' })
+    // Build 6: Today is built now, so "What is this?" there is answered from its own screen page.
+    expect(asked('What is this?', '/')).toMatchObject({ said: 'answer', page: 'screens/today.md' })
+    expect(asked('What is this?', '/deals')).toMatchObject({ said: 'not_available' })
     expect(asked('How do I find someone by their dog’s name?')).toMatchObject({ said: 'answer', page: 'tasks/search.md', search: false })
     expect(asked('Send Dana a text that I am running late')).toMatchObject({ said: 'answer', page: 'tasks/call-text-email.md' })
     expect(asked('Where is the Parker contact?')).toMatchObject({ said: 'answer', search: true })
@@ -323,7 +325,7 @@ describe('the try list (npm run guide:try)', () => {
 
   it('asks about stages in other words, and "What is this?" on every unbuilt screen', () => {
     for (const q of ['How do I mark someone as closed?', 'How do I move a lead back a stage?', 'Can a person be a buyer and a seller?']) expect(asked(q), q).toMatchObject({ said: 'answer', page: 'tasks/move-a-stage.md' })
-    for (const at of ['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents']) expect(asked('What is this?', at), at).toMatchObject({ said: 'not_available' })
+    for (const at of ['/approvals', '/deals', '/money', '/website', '/agents']) expect(asked('What is this?', at), at).toMatchObject({ said: 'not_available' })
   })
 
   it('every page and button name it expects is real', () => {

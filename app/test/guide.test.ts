@@ -186,7 +186,7 @@ describe('asking', () => {
       handed.push(input)
       return { result: { said: 'no_answer', intro: '', steps: [], page: null, screen: null }, costDollars: 0.004 }
     })
-    for (const address of ['/', '/approvals', '/deals', '/notes', '/money', '/website', '/agents']) expect((await guide.ask(agent.me, { question: 'What is this?', address })).said, address).toBe('not_available')
+    for (const address of ['/approvals', '/deals', '/money', '/website', '/agents']) expect((await guide.ask(agent.me, { question: 'What is this?', address })).said, address).toBe('not_available')
     expect(handed).toHaveLength(0)
     // A how-to asked from any of those screens still goes to the help pages, and its steps are shown.
     handed.length = 0
@@ -410,7 +410,9 @@ describe('the words on the panel', () => {
     }
     expect(suggestionsFor({ screen: 'Contacts', place: 'the Contacts screen' })[0]).toBe('What is this?')
     // On a screen with nothing built, "What is this?" would only meet "That isn't available yet", so it is not offered.
-    for (const screen of ['Today', 'Deals'] as const) expect(suggestionsFor({ screen, place: `the ${screen} screen` })).not.toContain('What is this?')
+    for (const screen of ['Approvals', 'Deals'] as const) expect(suggestionsFor({ screen, place: `the ${screen} screen` })).not.toContain('What is this?')
+    // Build 6: Today and Notes are built, and each offers its own questions.
+    for (const screen of ['Today', 'Notes'] as const) expect(suggestionsFor({ screen, place: `the ${screen} screen` })).toEqual(expect.arrayContaining(['What is this?', 'How do I add a note?']))
   })
 
   it('the Guide\'s list of screens is the app\'s own, name for name and address for address', async () => {

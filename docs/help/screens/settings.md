@@ -2,17 +2,17 @@
 title: The Settings screen
 screen: Settings
 kind: screen
-build: 2, 4 and 5
-updated: 2026-11-28
+build: 2, 4, 5 and 6
+updated: 2026-12-02
 ---
 
 # The Settings screen
 
 ## What this is for
 
-Settings is where you connect SunnyDay to your mail and your website, and
-where you set the most the AI may spend in a month. You will mostly use
-it on your first day.
+Settings is where you connect SunnyDay to your mail and your website,
+choose when your morning email comes, and set the most the AI may spend
+in a month. You will mostly use it on your first day.
 
 ## How to
 
@@ -25,7 +25,8 @@ it on your first day.
 
 1. **Mail**. It has two parts: **Your main mailbox** (Gmail) and **A second mailbox**.
 2. **Your website**. The key for the SunnyDay add-on on your website.
-3. **AI spending**. What has been used this month, and your monthly limit.
+3. **Morning email**. The time it comes, the days it comes, and a switch to turn it off.
+4. **AI spending**. What has been used this month, and your monthly limit.
 
 **Check that your mail is being read**
 
@@ -55,8 +56,8 @@ No. One Gmail account as your main mailbox, and one second mailbox.
 
 ### Where do I change my name or my details?
 
-That is not in Settings yet. Settings holds mail, your website and AI
-spending.
+That is not in Settings yet. Settings holds mail, your website, your
+morning email and AI spending.
 
 ### Where is the Website screen's part of this?
 
@@ -89,4 +90,5 @@ website's forms is done here in Settings, under **Your website**.
 - [Reconnect a mailbox](../tasks/reconnect-a-mailbox.md)
 - [Disconnect a mailbox](../tasks/disconnect-a-mailbox.md)
 - [Connect your website](../tasks/connect-your-website.md)
+- [The morning email](../tasks/morning-email.md)
 - [The AI spending limit](../tasks/ai-spending-limit.md)

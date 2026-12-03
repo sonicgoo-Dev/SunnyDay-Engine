@@ -16,6 +16,7 @@
     "uninvite": "npm run uninvite --workspace shared --",
     "duplicates": "npm run duplicates --workspace shared",
     "guide:try": "npm run guide:try --workspace shared --",
+    "notes:try": "npm run notes:try --workspace shared --",
     "remove-test-leads": "npm run remove-test-leads --workspace shared --",
     "dev": "npm run dev --workspace app",
     "start": "node app/.output/server/index.mjs",

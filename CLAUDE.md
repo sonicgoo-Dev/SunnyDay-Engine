@@ -94,7 +94,7 @@ Hosted on Render. `.npmrc` sets `legacy-peer-deps=true`; keep it.
 shared/   settings check, database schema and table changes, the wall, the invited list
 app/      the screens and sign-in (TanStack Start)
 worker/   the background worker: works through the job list, a fair turn per workspace
-agents/   one folder per AI agent: its job in plain English, what it may read, good and bad examples (`guide/`, Build 5b)
+agents/   one folder per AI agent: its job in plain English, what it may read, good and bad examples (`guide/`, Build 5b; `note-sorter/`, Build 6)
 voice/    how each agent sounds (later builds; never committed with client text)
 wordpress/ the SunnyDay add-on for an agent's WordPress site (Build 5; PHP, shares no code with the rest)
 docs/     briefs/, plans/, help/ (the pages the in-app Guide reads)
@@ -371,12 +371,79 @@ State the server keeps (database pool, ready flag) hangs off one
   own workspace, "why did this happen?", the release check, the weekly
   email of unanswered questions.
 
+## Notes, Today and the morning email (Build 6)
+
+- **Where it lives**: `shared/src/notes/` (`rules.ts` browser-safe,
+  `who.ts` who a note is about, `store.ts`, `sort.ts` the Note Sorter's
+  turn, `file.ts` her Yes and No, `try-set.ts`), `shared/src/today/`
+  (`rules.ts` browser-safe, `list.ts`, `zone.ts`), `shared/src/morning/`
+  (`settings.ts`, `letter.ts`, `send.ts`), `agents/note-sorter/`,
+  `app/src/notes/`, `app/src/today/`, the morning card in
+  `app/src/settings/`.
+- **Nothing from a note is saved until she says Yes.** Only `file.ts`
+  writes from a note onto a person's page, and only on her tap. Each
+  saved detail keeps its source (`detail_source`, `from: 'note'`), shown
+  as "from your note on" and the date; the approved words join that
+  person's story, one line per note. A No is saved nowhere. Words are
+  added to a part, never put in its place (a date or an address is).
+- **The Note Sorter only proposes.** `holdToTheNote` keeps a fact only
+  if every word with a meaning of its own is in her note, its person is
+  one it was shown, and any number, date, address or name is in the
+  note. One fact failing throws the whole answer away: she places the
+  note by hand, never a guess. Its job text is `NOTE_SORTER_BRIEF` in
+  `shared/src/ai/claude.ts`; `agents/note-sorter/job.md` holds the same
+  words and a test keeps them the same.
+- **What the Sorter is shown**: her note, the day, the names of people
+  the note seems to mention (found by code, numbered), and the list of
+  parts. No mail, nothing else from a page, no ids.
+- **The nickname** (Eric, Dec 2, 2026): `who.ts` may match by it. Where
+  her note uses one, the Sorter's copy has the full name in its place,
+  so the nickname is not sent to the AI and cannot come back in a fact.
+- **A helper can add a note. Only the agent** says Yes, No or Change,
+  taps Done, or changes the morning email. Checked on the server.
+- **`NOTE_SORTER=on`** (worker, by hand) lets the Sorter run. Off, with
+  no key, or at the monthly limit: the note is saved, waits and says
+  why, and "File it myself" places it with no AI. `npm run notes:try`
+  puts made-up notes to the real AI; it runs on hers only on Eric's word.
+- **One list** (`todayList`): new lead alerts, "Wrote to you", notes to
+  file, the Build my list count. The Today screen and the morning email
+  are both made from it. No AI is in it, so both work at the limit.
+- **"Wrote to you"**: clients and leads only (business contacts left
+  out; looked at again at Build 10), not put away, not "Not a lead",
+  who emailed in the last 7 days with no email from her since and no
+  Done since. Mailings never count. Never called waiting, unanswered or
+  ignored anywhere (a test holds the screens and the email to that).
+  Done changes nothing in a mailbox.
+- **The morning email is system mail** (the sentence beside rule 3).
+  `send.ts` is the only file that hands mail to Amazon SES, and its
+  address comes from one place: `agentAddress` (the agent's sign-in
+  address, while she is invited). The subject holds counts only. The
+  body holds what Today holds: full names, never a nickname, never the
+  words of a message or a note.
+- **When it goes**: once a minute the worker asks, per workspace, what
+  her own clock says now (`localNow`, `morningDue`). Never worked out
+  ahead, so the clock changes need no special care. One row per
+  workspace per day (`ws.morning_sent`) means a day sends once. Up to
+  three hours late if the worker was down; later, the day is skipped.
+- **Her choices** are settings of her workspace: the time (quarter
+  hours, 7:00 AM to start), seven days (all ticked to start), the
+  switch, and her time zone (learned once from the agent's own device,
+  then changed only in Settings). No day ticked is switched off, and
+  the screen says so.
+- **The sender**: Amazon SES, region from `SES_REGION` only (none in
+  the code), SunnyDay's own configuration set and key (the temporary
+  exception beside rule 9). `MORNING_EMAIL=on` (worker, by hand) lets
+  it go; the worker tells Settings whether it is ready.
+- **Tables** (`ws`, behind the wall): `note`, `note_fact`,
+  `today_done`, `morning_sent`.
+
 ## Screens
 
 Nine, in this order: Today, Approvals, Contacts, Deals, Notes, Money,
 Website, Agents, Settings. The list is `app/src/frame/screens.ts`; a test
 holds it to the route files. A screen not yet built says honestly what is
-coming. No technical words on any screen, no exclamation marks, no
+coming. Built so far: Today, Contacts, Notes, Settings. Every screen has
+Note and Add at the top, and Help at the foot. No technical words on any screen, no exclamation marks, no
 badges or unread counts. Every screen works at phone width, light and dark.
 Semantic color tokens only. A client's nickname is internal: it never
 appears in anything a client could see.
@@ -404,6 +471,8 @@ npm run db:generate  # after changing shared/src/db/schema
 npm run invite -- someone@example.com
 npm run uninvite -- someone@example.com   # takes it away and signs them out
 npm run duplicates   # counts people in Contacts more than once; numbers only, changes nothing
+npm run guide:try    # asks the Guide its try list with the real AI; needs ANTHROPIC_API_KEY for that run; a few cents
+npm run notes:try    # puts made-up notes to the Note Sorter with the real AI; needs ANTHROPIC_API_KEY for that run; a few cents
 npm run guide:try    # asks the Guide a set of questions with the real AI; spends a few cents, needs ANTHROPIC_API_KEY for that run
 npm run remove-test-leads -- "Test Buyer"   # after trying a tester's add-on: counts those test leads; removes them only with --yes --workspace N before the names; --email for a test lead made by a test email
 ```

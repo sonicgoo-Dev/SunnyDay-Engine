@@ -157,9 +157,9 @@ email's time, days, switch and her time zone are rows in `ws.setting`.
 - [x] 1. Brief and this plan saved.
 - [x] 2. Amazon SES steps prepared for Eric
   (`build-06-amazon-ses-setup.md`); the domain's public records checked.
-- [ ] 3. `agents/note-sorter/`: `job.md` (the text the AI is given),
+- [x] 3. `agents/note-sorter/`: `job.md` (the text the AI is given),
   `may-read.md`, `examples.md` (good and bad output, made-up notes).
-- [ ] 4. Tests first, `shared/test/notes.test.ts`: a fact's words must
+- [x] 4. Tests first, `shared/test/notes.test.ts`: a fact's words must
   come from the note; a person not shown to the Sorter is refused; Yes
   writes the detail, its source and one story line; No writes nothing
   anywhere (the page, the story, search and `detail_source` are all
@@ -167,21 +167,21 @@ email's time, days, switch and her time zone are rows in `ws.setting`.
   two choices; a helper can add and cannot approve; at the limit a note
   waits, is not lost, and carries on later without paying twice; the
   Sorter is handed no mail and no detail beyond names.
-- [ ] 5. Table change 0010, behind the wall. Number checked against main.
-- [ ] 6. `shared/src/notes/` (`rules.ts` browser-safe, `store.ts`,
+- [x] 5. Table change 0010, behind the wall. Number checked against main.
+- [x] 6. `shared/src/notes/` (`rules.ts` browser-safe, `store.ts`,
   `who.ts`, `sort.ts`, `file.ts`), the Sorter's question in
   `shared/src/ai/claude.ts`, the job kind `NOTE_SORT` in the worker,
   housekeeping that starts paused notes again. `NOTE_SORTER` setting.
-- [ ] 7. `npm run notes:try`: made-up notes put to the real AI, each
+- [x] 7. `npm run notes:try`: made-up notes put to the real AI, each
   with the right answer stated. Spends a few cents; waits for Eric.
-- [ ] 8. Tests first, `shared/test/today.test.ts`: the order of the
+- [x] 8. Tests first, `shared/test/today.test.ts`: the order of the
   four parts; only what exists shows; "Nothing needs you today."; Wrote
   to you (7 days, a reply from her clears it, Done clears it for good,
   a new message brings them back, mailings never count, a waiting lead
   is not shown twice); the words "waiting", "unanswered" and "ignored"
   appear nowhere on Today or in the email; nothing here calls the AI.
-- [ ] 9. `shared/src/today/` (`list.ts`, `done.ts`, `rules.ts`).
-- [ ] 10. Tests first, `shared/test/morning.test.ts`: a day left
+- [x] 9. `shared/src/today/` (`list.ts`, `done.ts`, `rules.ts`).
+- [x] 10. Tests first, `shared/test/morning.test.ts`: a day left
   unticked sends nothing; every day unticked shows as switched off; a
   ticked day with nothing on it sends "Nothing needs you today."; the
   email leaves at her chosen time in her own zone, on the days around
@@ -191,34 +191,34 @@ email's time, days, switch and her time zone are rows in `ws.setting`.
   the person from the next email; the subject holds no name; a nickname
   appears nowhere in it; it goes only to the workspace's agent; the
   sending file is not on the nickname list and reads no mailbox.
-- [ ] 11. `shared/src/morning/` (`when.ts` the time rule, `letter.ts`
+- [x] 11. `shared/src/morning/` (`when.ts` the time rule, `letter.ts`
   the words, `send.ts` the one file that talks to Amazon, `settings.ts`),
   the job kind `MORNING_EMAIL`, the once-a-minute check in the worker.
   Settings: `SES_REGION`, `SES_CONFIGURATION_SET`, `SES_ACCESS_KEY_ID`,
   `SES_SECRET_ACCESS_KEY`, `MORNING_EMAIL_FROM`, `MORNING_EMAIL`, and
   `APP_URL` on the worker;
   `.env.example`, `render.yaml` (names only).
-- [ ] 12. Tests first, `app/test/`: one agent's notes, Today list and
+- [x] 12. Tests first, `app/test/`: one agent's notes, Today list and
   morning email are never visible to another agent (two workspaces,
   each asking for the other's); every new server function has the
   sign-in check; only the agent approves a fact or changes the morning
   email.
-- [ ] 13. Screens: the Note button and panel in the frame; `/notes`;
+- [x] 13. Screens: the Note button and panel in the frame; `/notes`;
   `/` (Today, with the lead alerts' own buttons reused from Contacts);
   the morning email part of Settings; "from your note on" on the
   contact page.
-- [ ] 14. Also in this build: the "not closed from here" message in
-  `shared/src/leads/answers.ts` and its comments; "closed stages" to
-  "not-active stages" in `docs/plan/` (and Eric told, so the live
-  documents match).
-- [ ] 15. Help pages: `screens/today.md`, `screens/notes.md`,
+- [x] 14. Also in this build: the "not closed from here" message in
+  `shared/src/leads/answers.ts` and its comments. "Closed stages" in
+  `docs/plan/`: looked for, and already "not-active stages" in both
+  copies (Build 5b changed them), so nothing was left to change.
+- [x] 15. Help pages: `screens/today.md`, `screens/notes.md`,
   `tasks/add-a-note.md` (rewritten), `tasks/file-a-note.md`,
   `tasks/morning-email.md`, `tasks/wrote-to-you.md`; the index (Today
   and Notes off the "no help yet" list; "SunnyDay does not send any
   email" made exact); the Guide's suggested questions and try list
   ("What is this?" on Today and Notes now gets an answer).
-- [ ] 16. `CLAUDE.md`: the sentence beside rule 3; a Build 6 section.
-- [ ] 17. Self-check: all tests, typecheck, build; every new screen at
+- [x] 16. `CLAUDE.md`: the sentence beside rule 3; a Build 6 section.
+- [x] 17. Self-check: all tests, typecheck, build; every new screen at
   phone width, light and dark, with made-up data. The phone's top bar
   now holds Note, Add and Menu: checked at the narrowest width.
 - [ ] 18. Fresh reviewer; fix what is found.

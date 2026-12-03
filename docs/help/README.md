@@ -1,7 +1,7 @@
 ---
 title: SunnyDay help index
 kind: index
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 # SunnyDay help
@@ -24,6 +24,17 @@ describe it.
 - [Switch between light and dark](tasks/light-or-dark.md): choose how the screens look.
 - [Ask the SunnyDay Guide for help](tasks/ask-for-help.md): tap Help on any screen and ask how to do something.
 
+## Today
+
+- [The Today screen](screens/today.md): the few things that need you, and what each part means.
+- ["Wrote to you" on Today](tasks/wrote-to-you.md): who shows there, and how Done clears a person.
+
+## Notes
+
+- [The Notes screen](screens/notes.md): notes waiting to be filed, filed notes by person, and notes kept on their own.
+- [Add a note](tasks/add-a-note.md): tap Note on any screen and type or say what you want remembered.
+- [File a note](tasks/file-a-note.md): say Yes, No or Change to each fact, and see where a saved detail came from.
+
 ## Contacts
 
 - [The Contacts screen](screens/contacts.md): what is on the screen and on each person's page.
@@ -40,7 +51,7 @@ On a person's page:
 - [Call, text or email someone](tasks/call-text-email.md): reach a person from their page.
 - [Move a stage](tasks/move-a-stage.md): show how far along a buyer or seller is.
 - [Link a household](tasks/link-a-household.md): join partners, and add children or family.
-- [Add a note to someone's story](tasks/add-a-note.md): keep a quick note on a person.
+- [Add a note](tasks/add-a-note.md): a note from any screen, or a quick line straight into one person's story.
 - [Your own fields](tasks/your-own-fields.md): track anything else, such as a holiday card list.
 - [Put someone away and bring them back](tasks/put-away-and-bring-back.md): hide a person without deleting anything.
 
@@ -58,7 +69,7 @@ New leads:
 
 ## Settings
 
-- [The Settings screen](screens/settings.md): mail, your website and AI spending.
+- [The Settings screen](screens/settings.md): mail, your website, your morning email and AI spending.
 
 Mail:
 
@@ -72,19 +83,21 @@ Your website:
 
 - [Connect your website](tasks/connect-your-website.md): put the SunnyDay add-on on your website, connect it with a key, and choose which forms become new leads.
 
+Morning email:
+
+- [The morning email](tasks/morning-email.md): change the time, choose the days, or switch it off.
+
 AI spending:
 
 - [The AI spending limit](tasks/ai-spending-limit.md): see what has been used, change the limit, or switch the AI off.
 
 ## Screens with no help yet
 
-These seven screens are in the menu, and each one shows **Coming soon**.
+These five screens are in the menu, and each one shows **Coming soon**.
 Nothing can be done on them today, so there is no help page for them.
 
-- **Today**
 - **Approvals**
 - **Deals**
-- **Notes**
 - **Money**
 - **Website** (connecting your website's forms is done in **Settings**; see [Connect your website](tasks/connect-your-website.md))
 - **Agents**
@@ -93,10 +106,20 @@ Nothing can be done on them today, so there is no help page for them.
 
 So that nobody is told how to do something that cannot be done:
 
-- SunnyDay does not send, write or reply to any email or text. The
-  **Email** and **Text** buttons on a person's page only open Gmail or
-  your phone's messages, where you write and send it yourself.
+- SunnyDay does not send, write or reply to any email or text to a
+  client or to anyone else. The **Email** and **Text** buttons on a
+  person's page only open Gmail or your phone's messages, where you
+  write and send it yourself. The one email SunnyDay sends is your own
+  [morning email](tasks/morning-email.md), to you alone.
 - There are no deals, timelines, reminders or tasks.
+- Today does not show deadlines, calls or texts to make, or birthdays.
+- The morning email cannot be sent to a second address, and nobody
+  reads replies to it.
+- A note cannot be put on a deal.
+- A fact you filed from a note cannot be moved or undone from the Notes
+  screen. Edit the person's page instead.
+- SunnyDay does not record your voice. A note you speak is turned into
+  words by your phone's own keyboard.
 - A contact cannot be deleted for good. They can be [put away](tasks/put-away-and-bring-back.md).
 - A note in someone's story cannot be changed or removed once added.
 - A field you added yourself cannot be renamed or removed.
