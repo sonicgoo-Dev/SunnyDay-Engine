@@ -163,7 +163,7 @@ export type ContactPage = {
   household: { id: string; contacts: Array<{ id: string; fullName: string }>; family: Array<{ id: string; name: string; relation: string; birthday: string | null }> } | null
   fields: Array<{ id: string; name: string; type: string; value: string | null }>
   /** Where a detail came from, for the ones List Builder found (Build 4): "from an email on Mar 3, 2025". */
-  sources: Array<{ kind: string; value: string; line: string }>
+  sources: Array<{ kind: string; value: string; line: string; /** Build 6: set when she approved it from one of her own notes. */ fromNote?: true }>
   /** Build 5: where a captured lead came from (rule 6), as written at capture. Null for anyone added another way. */
   leadSource: string | null
   /** Build 5: what they filled in on her website, newest first, with every answer. */
@@ -209,7 +209,7 @@ export async function getContact(db: Db, workspaceId: string, contactId: string,
       .orderBy(asc(customField.createdAt))
 
     const found = await tx.select({ kind: detailSource.kind, value: detailSource.value, source: detailSource.source }).from(detailSource).where(eq(detailSource.contactId, c.id)).orderBy(asc(detailSource.createdAt))
-    const sources = found.map((f) => ({ kind: f.kind, value: f.value, line: sourceLine(f.source) }))
+    const sources = found.map((f) => ({ kind: f.kind, value: f.value, line: sourceLine(f.source), ...(f.source.from === 'note' ? { fromNote: true as const } : {}) }))
 
     const events = await tx.select().from(storyEvent).where(eq(storyEvent.contactId, c.id)).orderBy(desc(storyEvent.at)).limit(200)
     const emails = ways.filter((w) => w.kind === 'email').map((w) => w.value)

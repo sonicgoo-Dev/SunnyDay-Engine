@@ -1,12 +1,14 @@
 // The Settings screen: mail connections (Build 2), the website add-on's key
-// (Build 5) and the monthly AI spending limit. More sections join in later builds.
+// (Build 5), the morning email (Build 6) and the monthly AI spending limit.
+// More sections join in later builds.
 import { useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { Check, Select } from '@/components/ui/choice'
 import { Field } from '@/components/ui/field'
-import { disconnectWebsiteFn, makeWebsiteKeyFn, removeMailbox, saveAiLimit, saveSecondMailbox } from './settings.functions'
-import { usualServerFor, type Done, type SettingsView } from './settings.schema'
+import { disconnectWebsiteFn, makeWebsiteKeyFn, removeMailbox, saveAiLimit, saveMorningFn, saveSecondMailbox } from './settings.functions'
+import { DAY_NAMES, NO_DAYS, ZONE_NAMES, morningIsOn, timeLabel, usualServerFor, zoneName, type Done, type MorningView, type SettingsView } from './settings.schema'
 
 type Mailbox = SettingsView['mailboxes'][number]
 
@@ -58,6 +60,10 @@ export function SettingsScreen({ view, note }: { view: SettingsView; note?: Mail
 
       <Card title="Your website" intro="A small SunnyDay add-on on your WordPress site sends each form a visitor fills in straight to SunnyDay, where it becomes a new lead. The add-on only sends. SunnyDay never reaches into your site.">
         <Website site={view.site} canChange={view.canChange} ready={view.mailReady} />
+      </Card>
+
+      <Card title="Morning email" intro="One short email each morning with the same list as Today, and a link into SunnyDay. A quiet morning still sends “Nothing needs you today.” It goes only to you.">
+        <MorningEmail morning={view.morning} canChange={view.canChange} />
       </Card>
 
       <Card title="AI spending" intro="Your agents cost a little each time they read or draft. This is the most they may spend in a month. At the limit they pause until you raise it or the next month starts.">
@@ -432,4 +438,99 @@ function LastHeard({ iso }: { iso: string }) {
     setText(today ? `today at ${time}` : `${when.toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`)
   }, [iso])
   return <>Last form received {text ?? 'recently'}.</>
+}
+
+// ---- The morning email (Build 6) ---------------------------------------------
+
+/** Every quarter hour of the day, "07:00" and how she reads it, "7:00 AM". */
+const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
+
+/**
+ * Her three choices: the time, the days and the switch. Unticking every
+ * day is the same as switching it off, and the screen says so. Only the
+ * agent changes them; nothing is sent from this screen.
+ */
+function MorningEmail({ morning, canChange }: { morning: MorningView; canChange: boolean }) {
+  const router = useRouter()
+  const save = useServerFn(saveMorningFn)
+  const [on, setOn] = useState(morningIsOn(morning))
+  const [time, setTime] = useState(morning.time)
+  const [days, setDays] = useState(morning.days)
+  const [timeZone, setTimeZone] = useState(morning.timeZone)
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<{ good: boolean; text: string } | null>(null)
+  const anyDay = days.some(Boolean)
+  const zones = ZONE_NAMES.some((z) => z.zone === timeZone) ? ZONE_NAMES : [...ZONE_NAMES, { zone: timeZone, name: zoneName(timeZone) }]
+
+  function tick(i: number, ticked: boolean) {
+    const next = days.map((d, j) => (j === i ? ticked : d))
+    setDays(next)
+    // Unticking the last day switches it off. Ticking a day while it is off does not switch it on: that is the switch's job.
+    if (!next.some(Boolean)) setOn(false)
+    setSaid(null)
+  }
+  function flip(next: boolean) {
+    // Switched on with no day ticked: all seven are ticked.
+    if (next && !anyDay) setDays([true, true, true, true, true, true, true])
+    setOn(next)
+    setSaid(null)
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const done = await save({ data: { on, time, days, timeZone } })
+      const isOn = on && anyDay
+      setSaid(done.ok ? { good: true, text: isOn ? `Saved. Your morning email comes at ${timeLabel(time)}, ${zoneName(timeZone)} time, on the days you ticked.` : 'Saved. The morning email is switched off.' } : { good: false, text: done.message })
+      await router.invalidate()
+    } catch {
+      setSaid({ good: false, text: 'That did not save. Please try again.' })
+    }
+    setBusy(false)
+  }
+
+  const summary = morningIsOn(morning) ? `Switched on. It comes at ${timeLabel(morning.time)}, ${zoneName(morning.timeZone)} time, on: ${DAY_NAMES.filter((_, i) => morning.days[i]).join(', ')}.` : 'Switched off.'
+
+  return (
+    <div className="flex flex-col gap-4 border-t pt-5">
+      {!morning.ready && <Notice>The morning email is not switched on for SunnyDay yet, so none is being sent. Your choices here are kept for when it is.</Notice>}
+      {morning.lastFailed && <Notice>The last morning email could not be delivered. SunnyDay will try again the next morning you chose.</Notice>}
+      {morning.to && <p className="text-sm">It goes to <span className="font-semibold break-all">{morning.to}</span>, the address you sign in with, and to nobody else.</p>}
+      {!canChange ? (
+        <p className="text-sm text-muted-foreground">{summary}</p>
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Check id="morning-on" label="Send me the morning email" checked={on} onChange={(e) => flip(e.target.checked)} />
+          {!anyDay && <Notice>{NO_DAYS}</Notice>}
+          <Select id="morning-time" label="Time" className="max-w-40" value={time} onChange={(e) => (setTime(e.target.value), setSaid(null))}>
+            {TIMES.map((t) => (
+              <option key={t} value={t}>
+                {timeLabel(t)}
+              </option>
+            ))}
+          </Select>
+          <Select id="morning-zone" label="Your time zone" className="max-w-60" value={timeZone} onChange={(e) => (setTimeZone(e.target.value), setSaid(null))} hint="The time above is by this clock. Change it if you move.">
+            {zones.map((z) => (
+              <option key={z.zone} value={z.zone}>
+                {z.name}
+              </option>
+            ))}
+          </Select>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-sm font-semibold">Days</legend>
+            <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+              {DAY_NAMES.map((name, i) => (
+                <Check key={name} id={`morning-day-${i}`} label={name} checked={days[i] ?? false} onChange={(e) => tick(i, e.target.checked)} />
+              ))}
+            </div>
+          </fieldset>
+          {said && <Notice good={said.good}>{said.text}</Notice>}
+          <Button type="submit" variant="outline" className="self-start" disabled={busy}>
+            {busy ? 'Saving' : 'Save morning email'}
+          </Button>
+        </form>
+      )}
+    </div>
+  )
 }

@@ -168,3 +168,20 @@ export async function keepOnItsOwn(db: Db, workspaceId: string, factId: string):
     await settle(tx, f.noteId)
   })
 }
+
+/**
+ * "Add a new person": she has just added them by hand (so how they found
+ * her was asked, rule 6), and the fact goes to them as it was proposed. If
+ * that part does not fit the person she added, it is kept in Personal notes.
+ */
+export async function fileToNewPerson(db: Db, workspaceId: string, factId: string, contactId: string, byUserId: string | null): Promise<{ contactId: string }> {
+  const f = await inWorkspace(db, workspaceId, (tx) => tx.select().from(noteFact).where(eq(noteFact.id, factId)).then((r) => r[0]))
+  if (!f || f.answer !== 'waiting') throw new NoteRefused(ANSWERED)
+  const yes = { factId, contactId, text: f.text }
+  try {
+    return await sayYesToFact(db, workspaceId, { ...yes, part: f.part as FactYes['part'], value: f.value, relation: f.relation as FactYes['relation'] }, byUserId)
+  } catch (err) {
+    if (!(err instanceof NoteRefused) || f.part === 'personal') throw err
+    return sayYesToFact(db, workspaceId, { ...yes, part: 'personal', value: null, relation: null }, byUserId)
+  }
+}

@@ -8,10 +8,13 @@ import {
   imapWayIn,
   listMailboxes,
   makeSiteKey,
+  morningView,
+  saveMorning,
   removeSite,
   saveImapConnection,
   setAiLimit,
   siteStatus,
+  type MorningChoice,
 } from '@sunnyday/shared'
 import type { Me } from '@/auth/auth.server'
 import { getDb, getSettings } from '@/server/db.server'
@@ -22,13 +25,15 @@ const NOT_READY: Done = { ok: false, message: 'Mail connections are not switched
 
 export async function settingsView(me: Me): Promise<SettingsView> {
   const db = getDb()
-  const [boxes, budget, site] = await Promise.all([listMailboxes(db, me.workspaceId), aiBudget(db, me.workspaceId), siteStatus(db, me.workspaceId)])
+  const [boxes, budget, site, morning] = await Promise.all([listMailboxes(db, me.workspaceId), aiBudget(db, me.workspaceId), siteStatus(db, me.workspaceId), morningView(db, me.workspaceId)])
   return {
     canChange: me.role === 'agent',
     mailReady: getSettings().CONNECTION_KEY !== '',
     mailboxes: boxes.map((b) => ({ ...b, lastReadAt: b.lastReadAt?.toISOString() ?? null })),
     ai: { limitDollars: budget.limitCents / 100, spentDollars: Math.round(budget.spentCents) / 100, paused: budget.paused },
     site,
+    // Where it goes is shown to the agent alone: it is her own sign-in address.
+    morning: { ...morning, to: me.role === 'agent' ? morning.to : null },
   }
 }
 
@@ -79,4 +84,11 @@ export async function disconnect(me: Me, mailboxId: string): Promise<Done> {
   if (me.role !== 'agent') return AGENT_ONLY
   const gone = await disconnectMailbox({ db: getDb(), connectionKey: getSettings().CONNECTION_KEY, fetch }, me.workspaceId, mailboxId)
   return gone ? { ok: true } : { ok: false, message: 'That mailbox is no longer connected.' }
+}
+
+/** The morning email's time, days and switch (Build 6). Only the agent changes them. Nothing is sent from here. */
+export async function changeMorning(me: Me, next: MorningChoice & { timeZone: string }): Promise<Done> {
+  if (me.role !== 'agent') return AGENT_ONLY
+  await saveMorning(getDb(), me.workspaceId, next)
+  return { ok: true }
 }

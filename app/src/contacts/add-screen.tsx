@@ -12,13 +12,15 @@ import { Field } from '@/components/ui/field'
 import { cn } from '@/lib/utils'
 import { BUSINESS_ROLES, BUYER_STAGES, CLOSED_STAGES, FOUND_BY, SELLER_STAGES, addInput, type AddInput } from './contacts.schema'
 import { addContactFn } from './contacts.functions'
+import { factToNewPersonFn } from '@/notes/notes.functions'
 import { PersonPicker } from './person-picker'
 
-export function AddScreen({ startAsBusiness }: { startAsBusiness: boolean }) {
+export function AddScreen({ startAsBusiness, startName = '', forFact }: { startAsBusiness: boolean; /** Build 6: the name as her note says it. */ startName?: string; /** Build 6: a fact from a note, filed to this person once they are added. */ forFact?: string }) {
   const navigate = useNavigate()
   const add = useServerFn(addContactFn)
+  const fileFact = useServerFn(factToNewPersonFn)
   const [business, setBusiness] = useState(startAsBusiness)
-  const [fullName, setFullName] = useState('')
+  const [fullName, setFullName] = useState(startName)
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [buyer, setBuyer] = useState(true)
@@ -65,6 +67,11 @@ export function AddScreen({ startAsBusiness }: { startAsBusiness: boolean }) {
     try {
       const done = await add({ data: input })
       if (!done.ok) return setProblem(done.message)
+      if (forFact) {
+        // They came from a note: the fact goes to the person just added, and she is back on Notes for the rest.
+        await fileFact({ data: { factId: forFact, contactId: done.id } }).catch(() => {})
+        return void (await navigate({ to: '/notes' }))
+      }
       await navigate({ to: '/contacts/$contactId', params: { contactId: done.id } })
     } catch {
       setProblem('That did not save. Check the details and try again.')
@@ -76,6 +83,7 @@ export function AddScreen({ startAsBusiness }: { startAsBusiness: boolean }) {
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6 px-4 py-8 md:px-12 md:py-12" noValidate>
       <h1 className="text-3xl font-medium md:text-4xl">Add someone</h1>
+      {forFact && <Notice good>Once you add them, the fact from your note is saved to their page.</Notice>}
 
       <Toggle
         label="Who is this?"

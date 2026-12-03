@@ -26,11 +26,11 @@ export type Screen = {
 }
 
 export const SCREENS: readonly Screen[] = [
-  { to: '/', name: 'Today', icon: IconSun, soon: 'The few things that need you today: deadlines, new leads, and calls and texts with the words ready.' },
+  { to: '/', name: 'Today', icon: IconSun, soon: 'The few things that need you today: new leads, people who wrote to you, and notes to file. Deadlines, and calls and texts with the words ready, come later.' },
   { to: '/approvals', name: 'Approvals', icon: IconChecklist, soon: 'Every message drafted for you, in full, waiting for Send, Edit or Skip.' },
   { to: '/contacts', name: 'Contacts', icon: IconUsers, soon: 'Every client, lead and business contact, each with a detailed page and where they stand.' },
   { to: '/deals', name: 'Deals', icon: IconBuildingEstate, soon: 'One card for each sale or purchase, with its timeline and everyone involved.' },
-  { to: '/notes', name: 'Notes', icon: IconNotes, soon: 'Notes you speak or type, filed to the right person or deal once you approve.' },
+  { to: '/notes', name: 'Notes', icon: IconNotes, soon: 'Notes you speak or type, filed to the right person once you approve. Notes on a deal come later.' },
   { to: '/money', name: 'Money', icon: IconCoin, soon: 'Commissions earned and expected, receipts and mileage, by month, quarter and year.' },
   { to: '/website', name: 'Website', icon: IconWorld, soon: 'How your website is doing in plain words, and content drafts waiting for you.' },
   { to: '/agents', name: 'Agents', icon: IconRobot, soon: 'What each AI helper does, what it did this week, and how much it may do without asking.' },

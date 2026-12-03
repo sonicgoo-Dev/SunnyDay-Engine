@@ -357,7 +357,8 @@ function says(e: Item): { title: string; detail?: string | null } {
     case 'stage':
       return b.to ? { title: `${b.side === 'seller' ? 'Seller' : 'Buyer'} stage: ${b.from ? `${b.from} to ${b.to}` : b.to}` } : { title: b.text ?? 'Stage changed' }
     case 'note':
-      return { title: 'Note', detail: b.text ?? null }
+      // Build 6: words she approved from one of her notes say so; a note typed on this page is a plain note.
+      return { title: b.noteId ? 'From your note' : 'Note', detail: b.text ?? null }
     case 'found':
       return { title: `How they found you: changed to ${b.to ?? ''}`, detail: b.was ? `First recorded as: ${b.was}` : null }
     case 'household':

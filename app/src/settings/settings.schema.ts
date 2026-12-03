@@ -1,6 +1,9 @@
 // What the Settings forms send. Shared by the browser and the server; the
 // server checks it again whatever the browser did.
 import { z } from 'zod'
+import type { MorningView } from '@sunnyday/shared/rules'
+
+export { DAY_NAMES, NO_DAYS, ZONE_NAMES, morningInput, morningIsOn, timeLabel, zoneName, type MorningView } from '@sunnyday/shared/rules'
 
 export const limitInput = z.object({ dollars: z.number().int().min(0).max(200) })
 
@@ -25,6 +28,8 @@ export type SettingsView = {
   ai: { limitDollars: number; spentDollars: number; paused: boolean }
   /** Her website, connected through the SunnyDay add-on (Build 5). Never the key. */
   site: { connected: boolean; siteUrl: string | null; madeAt: string | null; lastReceivedAt: string | null }
+  /** The morning email (Build 6): her time, her days, the switch, and where it goes. */
+  morning: MorningView
 }
 
 /** The add-on key, handed over once, straight after it is made. */

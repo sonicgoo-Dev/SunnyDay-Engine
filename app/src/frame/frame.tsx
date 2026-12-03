@@ -1,11 +1,13 @@
 // The frame every screen sits in: a menu down the left on a computer or
 // tablet, and on a phone a slim bar with a Menu button that opens the same
 // list. One list of screens at every width.
-import { IconMenu2, IconPlus, IconX } from '@tabler/icons-react'
+import { IconMenu2, IconPencil, IconPlus, IconX } from '@tabler/icons-react'
 import { Link, useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Guide } from '@/guide/guide-panel'
+import { NotePanel } from '@/notes/note-panel'
+import { learnZoneFn } from '@/today/today.functions'
 import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { SCREENS } from './screens'
@@ -16,7 +18,19 @@ export type Who = { name: string; workspaceName: string; support?: boolean }
 
 export function Frame({ me, children }: { me: Who; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
   const { pathname } = useLocation()
+  const openNote = () => {
+    setMenuOpen(false)
+    setNoteOpen(true)
+  }
+
+  // Her own time zone, for the morning email and every date she reads: her device says it once.
+  // The server keeps it only for the agent, and only if none is kept yet; Settings changes it after that.
+  useEffect(() => {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (timeZone) void learnZoneFn({ data: { timeZone } }).catch(() => {})
+  }, [])
 
   // Going to another screen closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname])
@@ -24,15 +38,16 @@ export function Frame({ me, children }: { me: Who; children: ReactNode }) {
   return (
     <div className="min-h-screen md:flex">
       <aside className="hidden w-64 shrink-0 flex-col border-r bg-card md:flex">
-        <Menu me={me} pathname={pathname} />
+        <Menu me={me} pathname={pathname} onNote={openNote} />
       </aside>
 
       <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b bg-card px-4 md:hidden">
         <Wordmark className="text-2xl" />
-        <div className="flex items-center gap-2">
-          <AddLink />
-          <Button variant="outline" aria-expanded={menuOpen} aria-controls="phone-menu" onClick={() => setMenuOpen(true)}>
-            <IconMenu2 aria-hidden className="size-5" />
+        {/* Three buttons in a slim bar: on a phone they are words alone, so they fit the narrowest screen. */}
+        <div className="flex items-center gap-1.5">
+          <NoteButton onClick={openNote} compact />
+          <AddLink compact />
+          <Button variant="outline" className="px-3" aria-expanded={menuOpen} aria-controls="phone-menu" onClick={() => setMenuOpen(true)}>
             Menu
           </Button>
         </div>
@@ -48,7 +63,7 @@ export function Frame({ me, children }: { me: Who; children: ReactNode }) {
             </Button>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <Menu me={me} pathname={pathname} phone />
+            <Menu me={me} pathname={pathname} phone onNote={openNote} />
           </div>
         </div>
       )}
@@ -58,18 +73,24 @@ export function Frame({ me, children }: { me: Who; children: ReactNode }) {
 
       {/* Help, on every screen: the SunnyDay Guide opens over whatever is showing. */}
       <Guide pathname={pathname} />
+
+      {/* Note, on every screen: a note is typed or spoken over whatever is showing. */}
+      {noteOpen && <NotePanel pathname={pathname} onClose={() => setNoteOpen(false)} />}
     </div>
   )
 }
 
-function Menu({ me, pathname, phone = false }: { me: Who; pathname: string; phone?: boolean }) {
+function Menu({ me, pathname, phone = false, onNote }: { me: Who; pathname: string; phone?: boolean; onNote: () => void }) {
   return (
     <>
       {!phone && (
         <div className="flex flex-col gap-1 px-5 pt-7 pb-4">
           <Wordmark className="text-3xl" />
           <span className="text-xs text-muted-foreground">{me.workspaceName}</span>
-          <AddLink className="mt-4 w-full" />
+          <div className="mt-4 flex gap-2">
+            <NoteButton onClick={onNote} className="flex-1" />
+            <AddLink className="flex-1" />
+          </div>
         </div>
       )}
       <nav aria-label="Screens" className="flex flex-1 flex-col gap-1 px-3 py-3">
@@ -104,19 +125,30 @@ function Menu({ me, pathname, phone = false }: { me: Who; pathname: string; phon
   )
 }
 
-/** The Add button on every screen. For now it adds a person; notes and deals join it in later builds. */
-function AddLink({ className }: { className?: string }) {
+/** The Add button on every screen. It adds a person; deals join it in a later build. */
+function AddLink({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
     <Link
       to="/contacts/new"
       className={cn(
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        compact ? 'px-3' : 'px-4',
         className,
       )}
     >
-      <IconPlus aria-hidden className="size-5" />
+      {!compact && <IconPlus aria-hidden className="size-5" />}
       Add
     </Link>
+  )
+}
+
+/** The Note button on every screen, beside Add (Build 6). It opens the panel where a note is typed or spoken. */
+function NoteButton({ onClick, className, compact = false }: { onClick: () => void; className?: string; compact?: boolean }) {
+  return (
+    <Button variant="outline" aria-haspopup="dialog" className={cn(compact && 'px-3', className)} onClick={onClick}>
+      {!compact && <IconPencil aria-hidden className="size-5" />}
+      Note
+    </Button>
   )
 }
 

@@ -61,6 +61,26 @@ function CameFrom({ page, kind, value }: { page: Page; kind: string; value: stri
   return found ? <> · {found.line}</> : null
 }
 
+/**
+ * Build 6: under a part of the page, each detail she approved from one of
+ * her notes, with "from your note on" and the date. Her own typing shows
+ * nothing here.
+ */
+const NOTE_DATE_NAMES: Record<string, string> = { birthday: 'Birthday', anniversary: 'Wedding anniversary', home_purchase: 'Home purchase date' }
+export function FromNotes({ page, kinds }: { page: Page; kinds: string[] }) {
+  const rows = page.sources.filter((s) => s.fromNote && kinds.includes(s.kind))
+  if (rows.length === 0) return null
+  return (
+    <ul className="flex flex-col gap-1 border-t pt-3 text-sm text-muted-foreground">
+      {rows.map((s, i) => (
+        <li key={i} className="break-words">
+          {NOTE_DATE_NAMES[s.kind] ?? s.value} · {s.line}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export const Nothing = ({ children = 'Nothing yet.' }: { children?: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>
 
 /** The Save and Cancel pair under every editor, with any problem above it. */
@@ -234,6 +254,7 @@ export function ReachPart({ page }: { page: Page }) {
           {r0.noEmail && <p>Asked not to be emailed.</p>}
         </div>
       )}
+      {!e.editing && <FromNotes page={page} kinds={['reach']} />}
     </Card>
   )
 }
@@ -402,6 +423,7 @@ export function HouseholdPart({ page }: { page: Page }) {
           )}
         </div>
       )}
+      <FromNotes page={page} kinds={['family']} />
     </Card>
   )
 }
@@ -449,6 +471,7 @@ export function DatesPart({ page }: { page: Page }) {
       ) : (
         <Nothing />
       )}
+      {!e.editing && <FromNotes page={page} kinds={['birthday', 'anniversary', 'home_purchase']} />}
     </Card>
   )
 }
@@ -480,6 +503,7 @@ export function PersonalPart({ page, title = 'Personal notes' }: { page: Page; t
       ) : (
         <Nothing>Pets, work, hobbies, where they moved from: anything you want to remember.</Nothing>
       )}
+      {!e.editing && <FromNotes page={page} kinds={['personal']} />}
     </Card>
   )
 }
@@ -584,6 +608,7 @@ export function WantsPart({ page }: { page: Page }) {
           )}
         </div>
       )}
+      {!e.editing && <FromNotes page={page} kinds={['buying', 'selling']} />}
     </Card>
   )
 }

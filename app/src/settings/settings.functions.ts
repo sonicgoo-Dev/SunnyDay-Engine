@@ -2,8 +2,8 @@
 // which also hands it the person's own workspace.
 import { createServerFn } from '@tanstack/react-start'
 import { signedInOnly } from '@/auth/auth.functions'
-import { disconnectInput, limitInput, secondMailboxInput } from './settings.schema'
-import { changeAiLimit, connectSecondMailbox, disconnect, disconnectWebsite, makeWebsiteKey, settingsView } from './settings.server'
+import { disconnectInput, limitInput, morningInput, secondMailboxInput } from './settings.schema'
+import { changeAiLimit, changeMorning, connectSecondMailbox, disconnect, disconnectWebsite, makeWebsiteKey, settingsView } from './settings.server'
 
 export const getSettingsView = createServerFn({ method: 'GET' })
   .middleware([signedInOnly])
@@ -32,3 +32,8 @@ export const makeWebsiteKeyFn = createServerFn({ method: 'POST' })
 export const disconnectWebsiteFn = createServerFn({ method: 'POST' })
   .middleware([signedInOnly])
   .handler(({ context }) => disconnectWebsite(context.me))
+
+export const saveMorningFn = createServerFn({ method: 'POST' })
+  .middleware([signedInOnly])
+  .validator(morningInput)
+  .handler(({ context, data }) => changeMorning(context.me, data))

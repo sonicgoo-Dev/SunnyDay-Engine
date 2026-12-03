@@ -370,10 +370,12 @@ describe('THE MORNING EMAIL SHOWS THE SAME LIST AS TODAY', () => {
 
 describe('SENDING IT', () => {
   it('the round queues one job for her day when her time has come, holding the day and nothing of hers', async () => {
-    expect(await morningRounds(deps(), new Date(NOW.getTime() - 60_000))).toBe(0)
+    const mine = async () => (await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => [a, b, quiet].includes(j.workspaceId))
+    await morningRounds(deps(), new Date(NOW.getTime() - 60_000))
+    expect(await mine()).toEqual([])
     // 7:00 AM Pacific: workspace A and the quiet one are due. B (New York, 6:15, weekdays) had its time hours ago.
-    expect(await morningRounds(deps(), NOW)).toBe(2)
-    const jobs = (await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => [a, b, quiet].includes(j.workspaceId))
+    expect(await morningRounds(deps(), NOW)).toBeGreaterThanOrEqual(2)
+    const jobs = await mine()
     expect(jobs.map((j) => [j.workspaceId, j.payload])).toEqual(expect.arrayContaining([[a, { day: '2026-12-02' }], [quiet, { day: '2026-12-02' }]]))
     expect(jobs.some((j) => j.workspaceId === b)).toBe(false)
     // Asked again a minute later, before the worker has sent it: still one job, not two.
@@ -429,7 +431,10 @@ describe('SENDING IT', () => {
     sent.length = 0
     // Thursday Dec 3 unticked.
     await saveMorning(db, quiet, { on: true, time: '07:00', days: [true, true, true, true, false, true, true], timeZone: 'America/Los_Angeles' })
-    expect(await morningRounds(deps(), new Date(NOW.getTime() + DAY))).toBe(1) // workspace A only
+    await db.delete(job).where(eq(job.kind, MORNING_EMAIL))
+    await morningRounds(deps(), new Date(NOW.getTime() + DAY))
+    // Workspace A's Thursday is ticked, so it has a job. The quiet one's is not, so it has none.
+    expect((await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => [a, quiet].includes(j.workspaceId)).map((j) => j.workspaceId)).toEqual([a])
     expect(await sendMorningEmail(deps(), quiet, '2026-12-03', new Date(NOW.getTime() + DAY))).toBe('off')
     expect(sent).toHaveLength(0)
     // Friday is ticked, with nothing on it: it sends.
