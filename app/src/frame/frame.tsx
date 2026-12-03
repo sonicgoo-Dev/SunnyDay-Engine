@@ -47,7 +47,7 @@ export function Frame({ me, children }: { me: Who; children: ReactNode }) {
         <div className="flex items-center gap-1.5">
           <NoteButton onClick={openNote} compact />
           <AddLink compact />
-          <Button variant="outline" className="px-3" aria-expanded={menuOpen} aria-controls="phone-menu" onClick={() => setMenuOpen(true)}>
+          <Button variant="outline" className="px-2.5" aria-expanded={menuOpen} aria-controls="phone-menu" onClick={() => setMenuOpen(true)}>
             Menu
           </Button>
         </div>
@@ -132,7 +132,7 @@ function AddLink({ className, compact = false }: { className?: string; compact?:
       to="/contacts/new"
       className={cn(
         'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        compact ? 'px-3' : 'px-4',
+        compact ? 'px-2.5' : 'px-4',
         className,
       )}
     >
@@ -145,7 +145,7 @@ function AddLink({ className, compact = false }: { className?: string; compact?:
 /** The Note button on every screen, beside Add (Build 6). It opens the panel where a note is typed or spoken. */
 function NoteButton({ onClick, className, compact = false }: { onClick: () => void; className?: string; compact?: boolean }) {
   return (
-    <Button variant="outline" aria-haspopup="dialog" className={cn(compact && 'px-3', className)} onClick={onClick}>
+    <Button variant="outline" aria-haspopup="dialog" className={cn(compact && 'px-2.5', className)} onClick={onClick}>
       {!compact && <IconPencil aria-hidden className="size-5" />}
       Note
     </Button>

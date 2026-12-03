@@ -1,7 +1,7 @@
 // Her two answers to a "New lead" alert, and what the screens read.
 //
 // Open marks the alert seen. "Not a lead" deletes nothing (Eric, Nov 28,
-// 2026): the person moves to the closed stage "Not a lead", off the Leads
+// 2026): the person moves to the not-active stage "Not a lead", off the Leads
 // tab, kept and recoverable, and the address they wrote from is kept as the
 // lesson, so the next message from that sender raises no alert. Lessons
 // belong to her workspace alone. Delete for good stays in Build 22.
@@ -54,16 +54,16 @@ export async function openAlert(db: Db, workspaceId: string, alertId: string): P
 }
 
 /**
- * "Not a lead". Her own tap, so the stage rules allow the close. Nothing
- * is deleted: the person is kept under the closed stage, and can be
+ * "Not a lead". Her own tap, so the stage rules allow it. Nothing is
+ * deleted: the person is kept under the not-active stage, and can be
  * brought back from their page.
  */
 export async function notALead(db: Db, workspaceId: string, alertId: string, byUserId: string | null): Promise<{ contactId: string }> {
   return inWorkspace(db, workspaceId, async (tx) => {
     const [a] = await tx.select().from(leadAlert).where(eq(leadAlert.id, alertId)).for('update')
     if (!a || a.state === 'not_a_lead') throw new LeadRefused(GONE)
-    // Only a new lead can be "Not a lead". Someone she already knows is never closed from an alert.
-    if (a.what !== 'new' || a.contactId === null) throw new LeadRefused('This person is already in your contacts, so they are not closed from here. Open their page to change their stage.')
+    // Only a new lead can be "Not a lead". Someone she already knows is never made not active from an alert.
+    if (a.what !== 'new' || a.contactId === null) throw new LeadRefused('This person is already in your contacts, so they cannot be marked as not active from here. Open their page to change their stage.')
     const [c] = await tx.select().from(contact).where(eq(contact.id, a.contactId)).for('update')
     if (!c) throw new LeadRefused(GONE)
     for (const side of ['buyer', 'seller'] as const) {

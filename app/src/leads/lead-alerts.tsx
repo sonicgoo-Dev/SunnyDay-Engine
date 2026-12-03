@@ -1,7 +1,7 @@
 // The alerts at the top of Contacts. Three kinds (Eric, Nov 28, 2026):
 //  - "New lead": the name, the kind, one line and where it came from,
 //    with Open and "Not a lead". "Not a lead" deletes nothing: the person
-//    moves to the closed stage of that name and can be brought back.
+//    moves to the not-active stage of that name and can be brought back.
 //  - "Website form from [name]", for someone already in Contacts: Open
 //    goes to their existing page. No "Not a lead": she already knows them.
 //  - The same for someone with a waiting List Builder card: they have no

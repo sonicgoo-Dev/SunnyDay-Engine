@@ -5,7 +5,7 @@
 
 export const BUYER_STAGES = ['New', 'Written to', 'Talking', 'Pre-approved', 'Touring', 'Offer out', 'Under contract', 'Closed', 'Past client'] as const
 export const SELLER_STAGES = ['New', 'Written to', 'Talking', 'Listing appointment', 'Signed', 'Listed', 'Under contract', 'Closed', 'Past client'] as const
-/** Closed stages for both sides. Only she puts someone here or takes them out. */
+/** The not-active stages, for both sides (never called "closed" on a screen: that means the sale closed). Only she puts someone here or takes them out. */
 export const CLOSED_STAGES = ['Not now', 'Not a lead', 'Gone quiet', 'Lost'] as const
 /** Up to and including Talking a person is a lead; after it, a client (decision 1, Nov 18, 2026). */
 const LEAD_STAGES = ['New', 'Written to', 'Talking'] as const
