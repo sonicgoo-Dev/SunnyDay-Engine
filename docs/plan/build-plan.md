@@ -283,9 +283,9 @@ decision alone.
 ## Tracker
 
 Stage 1 is finished, and Builds 1 to 3 are live and confirmed (Nov 18,
-2026). Builds 4 and 5 were ticked on Nov 28, 2026. Build 5b is built
-and waits for its tick: the first tester asks her own questions from her
-phone. Build 6 is next. A build is ticked only when its "Done when" test
+2026). Builds 4 and 5 were ticked on Nov 28, 2026. Build 5b was ticked
+on Dec 1, 2026. Build 6 is next, with its brief approved. A build is
+ticked only when its "Done when" test
 has passed and its screen page and task pages in `docs/help/` are
 written or updated and the index is current.
 
@@ -300,8 +300,9 @@ written or updated and the index is current.
 - [x] 5. Lead capture: ticked Nov 28, 2026; live on the first tester's
   site and mail. Three "Done when" lines are watch items for her
   daily-use weeks (see the Build 5 status below).
-- [ ] 5b. The SunnyDay Guide, first version (put on main Nov 28, 2026;
-  ticked after the first tester has asked her own questions from her phone)
+- [x] 5b. The SunnyDay Guide, first version (live Nov 28, 2026; ticked
+  Dec 1, 2026 after Eric's iPhone check and the first tester's own
+  questions from her phone)
 - [ ] 6. Notes, Today and the morning email
 - [ ] Gate A: the first tester uses it daily
 - [ ] 7. Voice Reader and the voice note
