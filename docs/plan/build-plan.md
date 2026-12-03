@@ -137,6 +137,13 @@ screen and the Notes screen, with the Note Sorter filing each spoken fact
 after her approval. Today with its three things, calls and texts, new
 leads and people waiting. The morning email. (The simple Help button
 once planned here is dropped; Build 5b replaces it. Eric, Nov 28, 2026.)
+Rule 9, one temporary exception (Eric, Dec 2, 2026): the morning email
+is sent through the Amazon account Eric already has, with SunnyDay's own
+verified domain, its own configuration set and a key that can send only
+from sunnydaycrm.com. The account's reputation, its daily sending
+allowance and its do-not-send list are shared across one Amazon account
+and cannot be kept apart. SunnyDay moves to its own Amazon account
+before Gate B.
 *Done when:* she speaks one note about a client and approves where each
 fact goes. Today and the morning email show the same list. A quiet
 morning still sends "nothing needs you today".
@@ -377,6 +384,7 @@ command, which stays in the code.
 | A new Claude API workspace and key for SunnyDay, with a monthly limit | Eric | 4 |
 | OK to install the SunnyDay add-on on amyhempelrealty.com (given and installed, Nov 28, 2026) | Eric | 5 |
 | An email sender for system mail at sunnydaycrm.com (Amazon SES) | Eric | 6 |
+| SunnyDay's own Amazon account for system mail, with production access, and the sender moved to it | Eric | Gate B |
 | A sitting to read and correct the voice note | First tester | 7 |
 | One week of reading drafts on Suggest only | First tester | 8 and 9 |
 | One or two finished Northwest MLS contracts, with permission, and the form numbers she uses most | First tester | 11 |

@@ -48,6 +48,10 @@ SunnyDay (`sunnyday-web`, `sunnyday-ios`) is reference only.
    (assistant, transaction coordinator) may edit; only the agent sends.
 3. **Mail goes out only from the agent's main mailbox.** Other mailboxes
    (Amy's olypen address) are read only.
+   System mail (the morning email and alerts) is SunnyDay writing to
+   the agent herself: it goes only to her own sign-in address, and is
+   never sent to a client or anyone else (Eric, Dec 2, 2026, Build 6).
+   `shared/test/morning.test.ts` proves it can go only to that address.
 4. **A mailbox is read, never changed.** Never delete a sent email or a
    draft the agent edited.
 5. **A deal's timeline is live only after the agent approves it.**
@@ -60,6 +64,13 @@ SunnyDay (`sunnyday-web`, `sunnyday-ios`) is reference only.
 8. **Every workspace has its own AI spend limit.** At the limit the
    agents pause and say so.
 9. **Nothing shared with Oomph Engine or PlainSend.**
+   One temporary exception (Eric, Dec 2, 2026, Build 6): system mail is
+   sent through the Amazon account Eric already has, with SunnyDay's
+   own verified domain (sunnydaycrm.com), its own configuration set and
+   a sending key that can send only from that domain. Three things
+   cannot be kept apart inside one Amazon account: the account's
+   reputation, its daily sending allowance and its do-not-send list.
+   SunnyDay moves to its own Amazon account before Gate B.
 10. **No host-specific code.** Settings come from the environment,
     checked at startup; `render.yaml` only describes the services.
 11. **No training on client data.** Every workspace can export and delete
@@ -154,7 +165,10 @@ State the server keeps (database pool, ready flag) hangs off one
 - **The nickname** lives in its own table. Anything that writes to a
   client uses `clientName()` (goes by, else first name).
   `shared/test/nickname.test.ts` lists the only files allowed to touch it;
-  adding one is Eric's decision.
+  adding one is Eric's decision. Build 6 added one (Eric, Dec 2, 2026):
+  `shared/src/notes/who.ts`, which matches a note to a person inside her
+  workspace. It never appears in the morning email, in any draft, or in
+  anything a client could see.
 - **How they found her** (rule 6) is required when adding a person; a
   change keeps the original in the story.
 - **Put away** hides, never deletes. Delete for good arrives with Build 22.

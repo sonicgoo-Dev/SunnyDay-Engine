@@ -4,10 +4,10 @@ Brief: `docs/briefs/build-06-notes-today-morning-email.md` (approved by
 Eric, Nov 28, 2026). Branch: `build-06-notes-today-morning-email`,
 started from main at Build 5b (678d548).
 
-**Not started.** On Dec 2, 2026 Build 5b was still unticked in the
-tracker, so only tasks 1 and 2 below were done: the brief, this plan,
-and the Amazon SES steps (`docs/plans/build-06-amazon-ses-setup.md`).
-Building starts when 5b is ticked and Eric has read the questions below.
+**Started Dec 2, 2026**, when Build 5b was ticked and Eric had answered
+the five questions (his answers are in the brief). The twelve smaller
+choices below are built as proposed and listed again in the end-of-build
+report. `MORNING_EMAIL` and `NOTE_SORTER` stay off until Eric says.
 
 **Global constraints:** rules 1, 2, 3, 4, 7, 8, 9, 10 of `CLAUDE.md`.
 Every new customer table in `ws`, behind the wall in the same table
@@ -67,7 +67,10 @@ Each has a default I will build unless Eric says otherwise.
    the sign-in address of the workspace's agent. The address is never
    handed in from outside that file.
 2. **Amazon's standing is shared across the whole Amazon account**
-   (see the SES steps). Decision 4 stands or changes on Eric's word.
+   (see the SES steps). Answered Dec 2, 2026: the existing account is
+   kept for now as a temporary exception to rule 9, with its own
+   domain, configuration set and key; SunnyDay moves to its own Amazon
+   account before Gate B. The region is read only from `SES_REGION`.
 3. **Two switches, set by hand in Render on the worker**, like
    `LEAD_CAPTURE`: `NOTE_SORTER=on` (so it runs on made-up notes first,
    then on hers with Eric's go-ahead) and `MORNING_EMAIL=on`. With the
@@ -97,14 +100,15 @@ Each has a default I will build unless Eric says otherwise.
     mailbox, where no message from her to that address is newer, and
     she has not tapped Done since. Mailings never count. A person whose
     "New lead" alert is still waiting shows under New leads only, not
-    twice. Business contacts (lenders, title officers) are included,
-    because the brief says "people in her Contacts". **Question for
-    Eric:** should business contacts be left out? They write often.
+    twice. Business contacts (lenders, title officers) are left out
+    for now: clients and leads only (Eric, Dec 2, 2026). **To look at
+    again at Build 10**, when a deal makes mail from a lender or title
+    officer matter.
 11. **Matching a note to a person by private nickname.** She will often
     say the nickname. The match would be done by code inside her
-    workspace; the Sorter is shown the full name only. This adds a file
-    to the short list allowed to read nicknames, which is Eric's
-    decision. **Default until he says yes: no nickname matching.**
+    workspace; the Sorter is shown the full name only. Eric said yes
+    (Dec 2, 2026): `shared/src/notes/who.ts` joins the short list, and
+    a test holds the morning email clear of it.
 12. **One fact goes to one person.** "The Parkers" proposes one of the
     two; Change picks the other. A child or family member is kept on
     the household, so it shows on both partners' pages anyway.
@@ -165,7 +169,7 @@ email's time, days, switch and her time zone are rows in `ws.setting`.
   Sorter is handed no mail and no detail beyond names.
 - [ ] 5. Table change 0010, behind the wall. Number checked against main.
 - [ ] 6. `shared/src/notes/` (`rules.ts` browser-safe, `store.ts`,
-  `sort.ts`, `file.ts`), the Sorter's question in
+  `who.ts`, `sort.ts`, `file.ts`), the Sorter's question in
   `shared/src/ai/claude.ts`, the job kind `NOTE_SORT` in the worker,
   housekeeping that starts paused notes again. `NOTE_SORTER` setting.
 - [ ] 7. `npm run notes:try`: made-up notes put to the real AI, each
@@ -190,8 +194,9 @@ email's time, days, switch and her time zone are rows in `ws.setting`.
 - [ ] 11. `shared/src/morning/` (`when.ts` the time rule, `letter.ts`
   the words, `send.ts` the one file that talks to Amazon, `settings.ts`),
   the job kind `MORNING_EMAIL`, the once-a-minute check in the worker.
-  Settings: `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`,
-  `MORNING_EMAIL_FROM`, `MORNING_EMAIL`, and `APP_URL` on the worker;
+  Settings: `SES_REGION`, `SES_CONFIGURATION_SET`, `SES_ACCESS_KEY_ID`,
+  `SES_SECRET_ACCESS_KEY`, `MORNING_EMAIL_FROM`, `MORNING_EMAIL`, and
+  `APP_URL` on the worker;
   `.env.example`, `render.yaml` (names only).
 - [ ] 12. Tests first, `app/test/`: one agent's notes, Today list and
   morning email are never visible to another agent (two workspaces,

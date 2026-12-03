@@ -39,12 +39,12 @@ account and region, and no setting separates them fully:
    for the account: an address that bounced for one product is skipped
    for all.
 
-If the account's standing is healthy and PlainSend is not a bulk
-sender at risk, your choice is fine and is the quickest path. The only
-way to share nothing at all is a separate Amazon account for SunnyDay;
-it would start in the sandbox and need its own production-access
-request (usually about a day). I could not see your account, so step 1
-below is the check. Amazon's documents do not say which to prefer.
+**Decided (Eric, Dec 2, 2026):** the existing account is kept for now,
+as a temporary exception to rule 9, with SunnyDay's own verified
+domain, its own configuration set and a key that can send only from
+sunnydaycrm.com. SunnyDay moves to its own Amazon account before Gate
+B (it is in the Build Plan's "Still needed" table). Step 1 below is
+still the check that the account is in good standing today.
 
 ## What I recommend
 
@@ -52,9 +52,12 @@ below is the check. Amazon's documents do not say which to prefer.
 - **Verify the whole domain** `sunnydaycrm.com` (not one address).
 - **MAIL FROM subdomain:** `bounce.sunnydaycrm.com` (used for nothing
   else, as Amazon requires).
+- **Configuration set:** `sunnyday-system-mail`, used by nothing else.
 - **Region:** the one where your account already has production
-  access. I expect US West (Oregon), `us-west-2`, the same place as
-  Render. **Tell me the region** and I will confirm record 4 below.
+  access, which you find in step 1. SunnyDay reads it only from the
+  `SES_REGION` setting; no region is written into the code. Record 4
+  below depends on it. Oregon (`us-west-2`) is used as the worked
+  example throughout.
 
 One thing to know: nobody can reply to that address, because
 sunnydaycrm.com has no mailbox. A reply would bounce back to the
@@ -75,13 +78,26 @@ replies to reach you, say so and I will prepare that separately.
    production access. If it says anything like "under review", stop
    and tell me.
 
-## Step 2: create the domain in Amazon
+## Step 2: create the configuration set, then the domain
+
+First the configuration set (SunnyDay's own group of sending settings):
+
+1. Left menu: **Configuration**, then **Configuration sets**.
+2. Click **Create set**.
+3. Configuration set name: `sunnyday-system-mail`
+4. Leave everything else as it is. In particular leave **Reputation
+   metrics** off (it says "Additional charges apply").
+5. Click **Create set**. Success looks like: `sunnyday-system-mail` in
+   the list.
+
+Then the domain:
 
 1. Left menu: **Configuration**, then **Identities**.
 2. Click **Create identity**.
 3. Identity type: **Domain**.
 4. Domain: `sunnydaycrm.com`
-5. Leave **Assign a default configuration set** unticked.
+5. Tick **Assign a default configuration set** and choose
+   `sunnyday-system-mail`.
 6. Tick **Use a custom MAIL FROM domain**.
    - MAIL FROM domain: `bounce`
    - Behavior on MX failure: **Use default MAIL FROM domain**
@@ -114,12 +130,15 @@ type them. For each:
 - Proxy status: **DNS only** (grey cloud). This matters: with the
   orange cloud on, verification fails.
 
-**Record 4 (MAIL FROM, mail server)**
+**Record 4 (MAIL FROM, mail server).** This one depends on the region
+you found in step 1.
 
 - Type: **MX**
 - Name: `bounce`
-- Mail server: `feedback-smtp.us-west-2.amazonses.com` (if your region
-  is not Oregon, copy the value Amazon shows instead)
+- Mail server: `feedback-smtp.REGION.amazonses.com`, with your region
+  in place of REGION. Worked example, for Oregon:
+  `feedback-smtp.us-west-2.amazonses.com`. Amazon shows the exact value
+  on the identity's **Authentication** tab; copy it from there.
 - Priority: `10`
 
 **Record 5 (MAIL FROM, SPF)**
@@ -151,7 +170,8 @@ public records from here.
 
 ## Step 4: make SunnyDay's own key
 
-This key can do one thing: send as `today@sunnydaycrm.com`.
+This key can do one thing: send as `today@sunnydaycrm.com`, through
+SunnyDay's own configuration set.
 
 1. In the console's search bar, type **IAM** and open it.
 2. Left menu: **Users**, then **Create user**.
@@ -172,7 +192,10 @@ This key can do one thing: send as `today@sunnydaycrm.com`.
        {
          "Effect": "Allow",
          "Action": ["ses:SendEmail", "ses:SendRawEmail"],
-         "Resource": "arn:aws:ses:REGION:ACCOUNT:identity/sunnydaycrm.com",
+         "Resource": [
+           "arn:aws:ses:REGION:ACCOUNT:identity/sunnydaycrm.com",
+           "arn:aws:ses:REGION:ACCOUNT:configuration-set/sunnyday-system-mail"
+         ],
          "Condition": {
            "StringEquals": { "ses:FromAddress": "today@sunnydaycrm.com" }
          }
@@ -196,13 +219,14 @@ can wait for the "show Eric" step.
 
 | Name | Value |
 | --- | --- |
-| `SES_REGION` | your region, for example `us-west-2` |
+| `SES_REGION` | the region from step 1, for example `us-west-2` |
+| `SES_CONFIGURATION_SET` | `sunnyday-system-mail` |
 | `SES_ACCESS_KEY_ID` | the Access key from step 4 |
 | `SES_SECRET_ACCESS_KEY` | the Secret access key from step 4 |
 | `MORNING_EMAIL_FROM` | `SunnyDay <today@sunnydaycrm.com>` |
 | `APP_URL` | `https://app.sunnydaycrm.com` |
-| `MORNING_EMAIL` | `on` (only on your go-ahead) |
-| `NOTE_SORTER` | `on` (only on your go-ahead, after the made-up notes) |
+| `MORNING_EMAIL` | leave empty; `on` only on your go-ahead |
+| `NOTE_SORTER` | leave empty; `on` only on your go-ahead, after the made-up notes |
 
 ## Not confirmed from Amazon's pages
 

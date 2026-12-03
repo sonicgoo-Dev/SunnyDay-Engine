@@ -33,8 +33,10 @@ Today opens first and shows only what exists, in this order:
 
 - **New leads**: any "New lead" or "Website form from" alert she has not
   answered, with the same buttons as on Contacts.
-- **Wrote to you**: people in her Contacts who emailed in the last 7
-  days with no written reply since. Buttons: Open, and Done.
+- **Wrote to you**: clients and leads in her Contacts who emailed in
+  the last 7 days with no written reply since. Business contacts are
+  left out for now (Eric, Dec 2, 2026; looked at again at Build 10).
+  Buttons: Open, and Done.
 - **Notes to file**: notes still waiting for her Yes or No.
 - **Build my list**: one quiet line with the count if cards are waiting.
 
@@ -75,6 +77,30 @@ Sent from an address at sunnydaycrm.com through Amazon SES.
 6. Birthdays and anniversaries are not shown on Today. They wait for
    Build 17.
 7. A helper can add a note. Only the agent approves where its facts go.
+
+## Eric's answers, Dec 2, 2026
+
+1. The Amazon region is read only from the `SES_REGION` setting. No
+   region is written into the code.
+2. The existing Amazon account is kept for now, as a temporary
+   exception to rule 9: a key that can send only from sunnydaycrm.com,
+   its own verified domain and its own configuration set. The account's
+   reputation, daily sending allowance and do-not-send list are shared
+   and cannot be kept apart. SunnyDay moves to its own Amazon account
+   before Gate B.
+3. One sentence is added under rule 3: system mail (the morning email
+   and alerts) is SunnyDay writing to the agent herself, goes only to
+   her own sign-in address, and is never sent to a client or anyone
+   else. A test proves it can go only to that address.
+4. "Wrote to you" shows clients and leads only. Business contacts are
+   left out for now, and looked at again at Build 10, when a deal makes
+   mail from a lender or title officer matter.
+5. The Note Sorter may match a person by private nickname, inside her
+   workspace only. The nickname never appears in the morning email, in
+   any draft, or in anything a client could see.
+6. The smaller choices in the task plan are built as proposed and
+   listed in the end-of-build report, so Eric can change any of them.
+7. `MORNING_EMAIL` and `NOTE_SORTER` stay switched off until Eric says.
 
 ## Amazon SES, prepared first
 
