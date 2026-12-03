@@ -7,7 +7,7 @@
 // of the note handed to the Sorter has the person's full name in its
 // place, so the nickname itself is never sent to the AI and never comes
 // back in a fact that could be saved to a page.
-import { and, eq, isNull } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { contact, familyMember, nickname } from '../db/schema/index.js'
 import type { InWorkspace } from '../db/workspace.js'
 import { MAX_PEOPLE } from './rules.js'
@@ -28,24 +28,29 @@ function says(noteWords: Set<string>, name: string | null | undefined): boolean 
  * was on when she tapped Note: offered first, as a first guess.
  */
 export async function whoIsIn(tx: InWorkspace, noteText: string, aboutContactId: string | null): Promise<{ people: NotePerson[]; text: string; /** The one person the note plainly names (or whose page she was on), when there is exactly one. For a note placed by hand. */ clear: string | null }> {
-  const everyone = await tx
-    .select({ id: contact.id, fullName: contact.fullName, goesBy: contact.goesBy, business: contact.business, householdId: contact.householdId, nickname: nickname.nickname })
+  const all = await tx
+    .select({ id: contact.id, fullName: contact.fullName, goesBy: contact.goesBy, business: contact.business, householdId: contact.householdId, putAwayAt: contact.putAwayAt, nickname: nickname.nickname })
     .from(contact)
     .leftJoin(nickname, eq(nickname.contactId, contact.id))
-    .where(isNull(contact.putAwayAt))
   const family = await tx.select({ householdId: familyMember.householdId, name: familyMember.name }).from(familyMember)
 
   // Her private name for someone, where the note uses it, becomes their full name in the Sorter's copy.
+  // Everyone's is looked for, people who are put away included, longest first ("Grumpy Bob" before "Bob").
+  // A private name of several words is found however it is capitalised. One of a single word ("Red") is found
+  // only with its capital letter, as a name is written, so "a red door" stays a red door.
   let text = noteText
   const byNickname = new Set<string>()
-  for (const c of everyone) {
-    const nick = c.nickname?.trim()
-    if (!nick || nick.length < 3) continue
-    const found = new RegExp(`(?<![\\p{L}\\p{N}])${escape(nick)}(?![\\p{L}\\p{N}])`, 'giu')
+  for (const c of all.filter((x) => (x.nickname?.trim().length ?? 0) >= 2).sort((x, y) => y.nickname!.trim().length - x.nickname!.trim().length)) {
+    const nick = c.nickname!.trim()
+    const oneWord = !/\s/.test(nick)
+    const asWritten = oneWord ? escape(nick[0]!.toUpperCase() + nick.slice(1)) : escape(nick)
+    const found = new RegExp(`(?<![\\p{L}\\p{N}])${asWritten}(?![\\p{L}\\p{N}])`, oneWord ? 'gu' : 'giu')
     if (!found.test(text)) continue
     text = text.replace(found, c.fullName)
     byNickname.add(c.id)
   }
+  // Only people who are not put away are offered to the Sorter.
+  const everyone = all.filter((c) => c.putAwayAt === null)
 
   const noteWords = new Set(plain(text).split(' ').filter(Boolean))
   const scored = everyone
@@ -76,10 +81,4 @@ export async function whoIsIn(tx: InWorkspace, noteText: string, aboutContactId:
   const plainly = scored.filter((x) => x.score >= 40)
   const clear = scored[0] && scored[0].score >= 40 && (plainly.length === 1 || scored[0].score >= 100) ? scored[0].c.id : null
   return { people, text, clear }
-}
-
-/** True when this contact is in the workspace and not put away: an id from a browser is looked up inside the wall before it is used. */
-export async function isHerContact(tx: InWorkspace, contactId: string): Promise<boolean> {
-  const [c] = await tx.select({ id: contact.id }).from(contact).where(and(eq(contact.id, contactId), isNull(contact.putAwayAt)))
-  return Boolean(c)
 }

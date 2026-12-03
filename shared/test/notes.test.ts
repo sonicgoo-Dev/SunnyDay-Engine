@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { NOTE_SORTER_BRIEF, NO_FACTS, readSort, sortPrompt, type SortInput, type SortOutput, type Sorter } from '../src/ai/claude.js'
 import { aiBudget, setAiLimit } from '../src/ai/spend.js'
 import { addInput, partInput } from '../src/contacts/input.js'
-import { addContact, getContact, listContacts, saveContactPart } from '../src/contacts/store.js'
+import { addContact, getContact, listContacts, putAway, saveContactPart } from '../src/contacts/store.js'
 import { aiSpend, contact, detailSource, job, note, noteFact, storyEvent, workspace } from '../src/db/schema/index.js'
 import { inWorkspace } from '../src/db/workspace.js'
 import { keepOnItsOwn, sayNoToFact, sayYesToFact } from '../src/notes/file.js'
@@ -123,6 +123,42 @@ describe('the Note Sorter is held to her words', () => {
     expect(held[3]!.relation).toBe('child')
   })
 
+  it('A CHANGED NUMBER IS A GUESS: a number is hers only as a whole number', () => {
+    const guess = (text: string, note: string) => holdToTheNote([fact(text, 1)], note, [1])[0]!.part === 'story'
+    expect(guess('Budget is $45,000', 'Their budget is $450,000')).toBe(true)
+    expect(guess('Budget is $450,000', 'Their budget is $450,000')).toBe(false)
+    expect(guess('Budget is 450000', 'Their budget is $450,000')).toBe(false)
+    expect(guess('Wants 32 bedrooms', 'They want 3 bedrooms and 2 baths')).toBe(true)
+    expect(guess('Wants 3 bedrooms', 'They want 3 bedrooms and 2 baths')).toBe(false)
+  })
+
+  it('A CHANGED MEANING IS A GUESS: "not", "before", "after", "must" and "his" or "her" are never the Sorter’s to add', () => {
+    const guess = (text: string, note: string) => holdToTheNote([fact(text, 1)], note, [1])[0]!.part === 'story'
+    expect(guess('They do not want a pool', 'They want a pool')).toBe(true)
+    expect(guess('Closing after the fall', 'They hope to close before the fall')).toBe(true)
+    expect(guess('Must have a pool', 'They would like a pool')).toBe(true)
+    expect(guess('Her mother is moving in', 'Their mother is moving in')).toBe(true)
+    expect(guess('No pets', 'They have two pets')).toBe(true)
+    // And a word is never matched by a piece of another: "used" is not "us".
+    expect(guess('Used to sell cars', 'Call us to sell a car')).toBe(true)
+    expect(guess('Wants to sell a car', 'Call us, they want to sell a car')).toBe(false)
+  })
+
+  it('an email address or a phone number must be in the note WHOLE, and a month must be a word of its own', () => {
+    const value = (part: string, v: string, note: string) => holdToTheNote([fact('Tom', 1, part, { value: v })], `Tom ${note}`, [1])[0]!.value
+    expect(value('email', 'b@parker.example', 'email is bob@parker.example')).toBeNull()
+    expect(value('email', 'bob@parker.example', 'email is bob@parker.example.')).toBe('bob@parker.example')
+    expect(value('phone', '555-0142', 'cell is 360-555-0142')).toBeNull()
+    expect(value('phone', '360-555-0199', 'cell is 360-555-0142 or 360-555-0143')).toBeNull()
+    expect(value('phone', '+1 (360) 555-0142', 'cell is 360-555-0142')).toBe('+1 (360) 555-0142')
+    // "maybe" is not May, one number is not both a day and a month, and a date in figures is read month first.
+    expect(value('birthday', '1980-05-03', 'was maybe 3 in 1980')).toBeNull()
+    expect(value('birthday', '1980-03-03', 'turned 3 in 1980')).toBeNull()
+    expect(value('birthday', '1980-03-05', 'was born 3/5/1980')).toBe('1980-03-05')
+    expect(value('birthday', '1980-05-03', 'was born 3/5/1980')).toBeNull()
+    expect(value('birthday', '1980-03-05', 'was born 5 Mar 1980')).toBe('1980-03-05')
+  })
+
   it('a date with no year in the note is never made into one', () => {
     expect(holdToTheNote([fact('Birthday is March 3rd', 1, 'birthday', { value: '2026-03-03' })], 'Toms birthday is March 3rd', [1])[0]).toMatchObject({ part: 'personal', value: null })
   })
@@ -199,6 +235,27 @@ describe('who the Sorter is shown', () => {
     expect(found.people.map((p) => p.name)).toEqual(['Robert Hale'])
     expect(found.text).toBe('Robert Hale wants a bigger garage. Robert Hale’s lease ends in May')
     expect(JSON.stringify(found).toLowerCase()).not.toContain('grumpy')
+  })
+
+  it('her private name is found when it is two letters long, and when the person is put away (who is then not offered)', async () => {
+    const jj = (await addContact(db, a, person('Jordan Jones'), null)).ids[0]!
+    await saveContactPart(db, a, jj, partInput.parse({ part: 'names', fullName: 'Jordan Jones', goesBy: null, nickname: 'JJ' }), null)
+    const found = await inWorkspace(db, a, (tx) => whoIsIn(tx, 'JJ wants a bigger kitchen', null))
+    expect(found.text).toBe('Jordan Jones wants a bigger kitchen')
+    expect(found.people.map((p) => p.name)).toEqual(['Jordan Jones'])
+    await putAway(db, a, jj, null)
+    const away = await inWorkspace(db, a, (tx) => whoIsIn(tx, 'JJ wants a bigger kitchen', null))
+    expect(away.text).toBe('Jordan Jones wants a bigger kitchen')
+    expect(away.people).toEqual([])
+  })
+
+  it('a private name that is an everyday word is only a name when it is written as one: "a red door" stays a red door', async () => {
+    const red = (await addContact(db, a, person('Jane Smith'), null)).ids[0]!
+    await saveContactPart(db, a, red, partInput.parse({ part: 'names', fullName: 'Jane Smith', goesBy: null, nickname: 'Red' }), null)
+    const found = await inWorkspace(db, a, (tx) => whoIsIn(tx, 'Red wants a red door', null))
+    expect(found.text).toBe('Jane Smith wants a red door')
+    // The longer private name wins over a shorter one inside it.
+    expect((await inWorkspace(db, a, (tx) => whoIsIn(tx, 'Grumpy Bob called', null))).text).toBe('Robert Hale called')
   })
 
   it('what is sent is the note, the day, names and the list of parts: no mail, and nothing else from anyone’s page', async () => {
@@ -346,6 +403,23 @@ describe('each part of a page', () => {
     const page = (await getContact(db, a, tom))!
     expect(page.reach.bestTimes).toBe('Prefers a call after six')
     expect(JSON.stringify(page)).not.toContain('after sex')
+  })
+
+  it('two answers to one note at the same moment both land, and the note is filed: it can never be left stuck with no buttons', async () => {
+    for (let round = 0; round < 4; round++) {
+      const facts = await sorted('Tom Parker likes kayaks and Tom Parker likes canoes', (n) => [fact('Likes kayaks', n, 'story'), fact('Likes canoes', n, 'story')])
+      await Promise.all([yes(facts[0]!, tom), sayNoToFact(db, a, facts[1]!.id)])
+      const [row] = await inWorkspace(db, a, (tx) => tx.select({ state: note.state }).from(note).innerJoin(noteFact, eq(noteFact.noteId, note.id)).where(eq(noteFact.id, facts[0]!.id)))
+      expect(row!.state, `round ${round}`).toBe('filed')
+    }
+  })
+
+  it('a person who is put away is not filed to: she is told to bring them back or choose someone else', async () => {
+    const gone = (await addContact(db, a, person('Gone Away'), null)).ids[0]!
+    await putAway(db, a, gone, null)
+    const [f] = await sorted('Tom Parker likes rowing', (n) => [fact('Likes rowing', n)])
+    await expect(yes(f!, gone)).rejects.toThrow('Gone Away is put away. Bring them back first, or choose someone else.')
+    await sayNoToFact(db, a, f!.id)
   })
 
   it('a person from another workspace can never be filed to', async () => {

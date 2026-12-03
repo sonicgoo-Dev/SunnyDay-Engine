@@ -181,7 +181,7 @@ email's time, days, switch and her time zone are rows in `ws.setting`.
   is not shown twice); the words "waiting", "unanswered" and "ignored"
   appear nowhere on Today or in the email; nothing here calls the AI.
 - [x] 9. `shared/src/today/` (`list.ts`, `done.ts`, `rules.ts`).
-- [x] 10. Tests first, `shared/test/morning.test.ts`: a day left
+- [x] 10. Tests first (they live in `shared/test/today.test.ts`): a day left
   unticked sends nothing; every day unticked shows as switched off; a
   ticked day with nothing on it sends "Nothing needs you today."; the
   email leaves at her chosen time in her own zone, on the days around

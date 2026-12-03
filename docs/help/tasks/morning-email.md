@@ -56,8 +56,8 @@ there is nothing on it.
 The same four parts as **Today**, in the same order: **New leads**,
 **Wrote to you**, **Notes to file** and **Build my list**. Only the
 parts with something in them are shown. It names people by their full
-name. It never shows the words of anyone's email, or the words of your
-notes.
+name, and says what kind of lead a new lead is. It never shows what
+anyone wrote to you, or the words of your notes. Those stay in SunnyDay.
 
 ### Who gets it?
 

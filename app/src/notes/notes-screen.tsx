@@ -191,8 +191,21 @@ function Fact({ fact, canFile }: { fact: FactView; canFile: boolean }) {
   const [relation, setRelation] = useState<string>(fact.relation ?? 'child')
   const known = fact.contactId !== null
 
-  const sayYes = (to: { id: string }) =>
+  /** Yes to exactly what the card shows: the proposal as it stands. */
+  const yesAsShown = () => run(() => yes({ data: { factId: fact.id, contactId: fact.contactId!, part: fact.part, text: fact.text, value: fact.value, relation: fact.relation } }))
+  /** Yes to what she changed, which is on the screen in the Change boxes. */
+  const yesAsChanged = (to: { id: string }) =>
     run(() => yes({ data: { factId: fact.id, contactId: to.id, part: part as 'personal', text, value: partHoldsOne(part) ? value : null, relation: part === 'family' ? (relation as 'child') : null } }))
+  /** Cancel: everything she changed is put back, so nothing she cancelled can be saved. */
+  function cancel() {
+    setPerson(fact.contactId && fact.personName ? { id: fact.contactId, fullName: fact.personName } : null)
+    setPicking(false)
+    setPart(fact.part)
+    setText(fact.text)
+    setValue(fact.value ?? '')
+    setRelation(fact.relation ?? 'child')
+    setChanging(false)
+  }
 
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-muted p-3">
@@ -261,16 +274,16 @@ function Fact({ fact, canFile }: { fact: FactView; canFile: boolean }) {
       {canFile &&
         (changing ? (
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy || !person || !text.trim()} onClick={() => person && void sayYes(person)}>
+            <Button disabled={busy || !person || !text.trim()} onClick={() => person && void yesAsChanged(person)}>
               Yes, save it
             </Button>
-            <Button variant="quiet" disabled={busy} onClick={() => setChanging(false)}>
+            <Button variant="quiet" disabled={busy} onClick={cancel}>
               Cancel
             </Button>
           </div>
         ) : known ? (
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy} onClick={() => void sayYes({ id: fact.contactId! })}>
+            <Button disabled={busy} onClick={() => void yesAsShown()}>
               Yes
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void run(() => no({ data: { factId: fact.id } }))}>
@@ -285,7 +298,7 @@ function Fact({ fact, canFile }: { fact: FactView; canFile: boolean }) {
             <div className="flex flex-wrap gap-2">
               <Link
                 to="/contacts/new"
-                search={{ name: fact.personName ?? undefined, fact: fact.id }}
+                search={{ fact: fact.id }}
                 className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Add a new person

@@ -78,6 +78,8 @@ export type WorkerDeps = {
   sorter?: Sorter | null
   /** The sender of system mail (Build 6). Null when Amazon SES is not set up in the host's settings. */
   sender?: MailSender | null
+  /** The clock, for the morning email. Only a test sets it. */
+  now?: () => Date
   log?: (line: string) => void
 }
 
@@ -118,7 +120,7 @@ async function doJob(deps: WorkerDeps, j: Job): Promise<void> {
   }
   if (j.kind === MORNING_EMAIL) {
     // An error from the sender could carry an address: only its kind is kept.
-    await sendMorningEmail(morningDeps(deps), j.workspaceId, String(j.payload.day ?? '')).catch((err: unknown) => {
+    await sendMorningEmail(morningDeps(deps), j.workspaceId, String(j.payload.day ?? ''), deps.now?.() ?? new Date()).catch((err: unknown) => {
       throw new MailDidNotGo(err)
     })
     return finish(deps.db, j.id)

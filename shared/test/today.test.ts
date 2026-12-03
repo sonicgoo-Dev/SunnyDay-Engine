@@ -246,6 +246,13 @@ describe('TODAY: only what exists, in order', () => {
     expect(wrote.map((w) => w.contactId)).not.toContain(lender)
   })
 
+  it('an address on two people’s pages (a couple sharing one) counts for both of them', async () => {
+    const pair = await addContact(db, a, person('Sam Shared', 'shared@example.com', { partner: { fullName: 'Pat Shared', email: 'shared@example.com' } }), null)
+    await arrive(a, box, { from: 'shared@example.com', ago: 4 * DAY })
+    expect((await todayList(db, a, NOW)).wrote.filter((w) => pair.ids.includes(w.contactId)).map((w) => w.name).sort()).toEqual(['Pat Shared', 'Sam Shared'])
+    for (const id of pair.ids) await wroteDone(db, a, id, NOW)
+  })
+
   it('a mailing from their address never counts', async () => {
     const news = (await addContact(db, a, person('News Sender', 'news@example.com'), null)).ids[0]!
     await arrive(a, box, { from: 'news@example.com', ago: HOUR, bulk: true })
@@ -321,7 +328,7 @@ describe('THE MORNING EMAIL SHOWS THE SAME LIST AS TODAY', () => {
     const list = await todayList(db, a, LATER)
     const letter = morningLetter(list, { appUrl: 'https://app.example.com', timeZone: 'America/Los_Angeles' })
     expect(letterParts(list, 'America/Los_Angeles').map((p) => p.heading)).toEqual(['New leads', 'Wrote to you', 'Notes to file', 'Build my list'])
-    const order = ['Good morning.', 'New leads', 'Jane Roe: Buyer. Wants to see homes in Sequim this spring.', 'Wrote to you', 'Ann Parker, on Wednesday, Dec 2', 'Notes to file', 'Your note from', 'Build my list', '2 people are waiting for your Yes or No.', 'Open SunnyDay: https://app.example.com/']
+    const order = ['Good morning.', 'New leads', 'Jane Roe: Buyer', 'Wrote to you', 'Ann Parker, on Wednesday, Dec 2', 'Notes to file', 'Your note from', 'Build my list', '2 people are waiting for your Yes or No.', 'Open SunnyDay: https://app.example.com/']
     let from = 0
     for (const piece of order) {
       const found = letter.text.indexOf(piece, from)
@@ -332,6 +339,17 @@ describe('THE MORNING EMAIL SHOWS THE SAME LIST AS TODAY', () => {
     for (const name of [...list.leads.map((l) => l.name), ...list.wrote.map((w) => w.name)]) expect(letter.text).toContain(name)
     for (const name of ['Tom Parker', 'Dana Li', 'Put Away', 'Sales Pitch']) expect(letter.text + letter.html).not.toContain(name)
     expect(letter.html).toContain('Ann Parker, on Wednesday, Dec 2')
+  })
+
+  it('WHAT A LEAD WROTE IS NOT IN IT: a new lead is a name and a kind, and the line on what they want stays in the app', async () => {
+    const list = await todayList(db, a, LATER)
+    expect(list.leads[0]!.line).toBe('Wants to see homes in Sequim this spring.')
+    const letter = morningLetter(list, { appUrl: 'https://app.example.com', timeZone: 'America/Los_Angeles' })
+    expect(`${letter.subject}${letter.text}${letter.html}`).not.toMatch(/Sequim|Wants to see/)
+    const form: TodayList = { leads: [{ id: '1', what: 'new', contactId: null, answers: [], name: 'Vera Visitor', kind: 'plain', kindName: 'Website message', line: 'PLEASE CALL ME ABOUT MY DIVORCE SALE', source: 'Website form', unsure: true, at: NOW.toISOString() }], wrote: [], notes: [], cards: 0 }
+    const out = morningLetter(form, { appUrl: 'https://app.example.com', timeZone: 'America/Los_Angeles' })
+    expect(out.text).toContain('Vera Visitor')
+    expect(out.text + out.html).not.toMatch(/DIVORCE|PLEASE CALL/)
   })
 
   it('the subject holds counts only: no name, and no detail about anyone', async () => {
@@ -414,6 +432,42 @@ describe('SENDING IT', () => {
     await saveMorning(db, a, { ...DEFAULT_MORNING, time: '10:00', timeZone: 'America/Los_Angeles' })
     expect(await morningRounds(deps(), new Date(NOW.getTime() + 3 * HOUR))).toBe(0)
     await saveMorning(db, a, { ...DEFAULT_MORNING, timeZone: 'America/Los_Angeles' })
+  })
+
+  it('THE DAY IS MARKED SENT BEFORE THE EMAIL IS HANDED OVER, so a worker that stops half-way can never send it a second time', async () => {
+    // What the record says at the very moment the sender is called.
+    let atHandOver = ''
+    const watching = deps({
+      sender: async () => {
+        atHandOver = (await inWorkspace(db, quiet, (tx) => tx.select().from(morningSent)))[0]?.outcome ?? 'no record'
+        // The worker stops here: it never hears back, and never writes anything more.
+        return new Promise<void>(() => {})
+      },
+    })
+    void sendMorningEmail(watching, quiet, '2026-12-02', NOW)
+    for (let i = 0; i < 50 && atHandOver === ''; i++) await new Promise((r) => setTimeout(r, 20))
+    expect(atHandOver).toBe('sent')
+    // The job is picked up again after the worker restarts: nothing is sent.
+    sent.length = 0
+    expect(await sendMorningEmail(deps(), quiet, '2026-12-02', NOW)).toBe('already')
+    expect(sent).toHaveLength(0)
+    await inWorkspace(db, quiet, (tx) => tx.delete(morningSent))
+  })
+
+  it('a job that waited past three hours (the worker was down all morning) sends nothing: the day is skipped, once and for all', async () => {
+    sent.length = 0
+    const noon = new Date(NOW.getTime() + 5 * HOUR)
+    expect(await sendMorningEmail(deps(), quiet, '2026-12-02', noon)).toBe('too_late')
+    expect(sent).toHaveLength(0)
+    // The round, asked again inside the three hours, queues nothing more for that day.
+    await db.delete(job).where(eq(job.kind, MORNING_EMAIL))
+    await morningRounds(deps(), new Date(NOW.getTime() + 2 * HOUR))
+    expect((await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => j.workspaceId === quiet)).toEqual([])
+    expect(await sendMorningEmail(deps(), quiet, '2026-12-02', NOW)).toBe('already')
+    // A job for yesterday, run today, is too late as well.
+    expect(await sendMorningEmail(deps(), quiet, '2026-12-01', NOW)).toBe('too_late')
+    expect(sent).toHaveLength(0)
+    await inWorkspace(db, quiet, (tx) => tx.delete(morningSent))
   })
 
   it('A QUIET MORNING STILL SENDS "Nothing needs you today."', async () => {

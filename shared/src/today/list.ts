@@ -28,12 +28,13 @@ export async function todayList(db: Db, workspaceId: string, now = new Date()): 
       .where(and(eq(contact.business, false), isNull(contact.putAwayAt)))
     const alerted = new Set((await tx.select({ contactId: leadAlert.contactId }).from(leadAlert).where(and(eq(leadAlert.state, 'waiting'), isNotNull(leadAlert.contactId)))).map((a) => a.contactId))
     const own = new Set((await tx.select({ address: mailbox.address }).from(mailbox)).map((b) => b.address.toLowerCase()))
-    const whose = new Map<string, { id: string; fullName: string }>()
+    // One address may be on two people's pages (a couple sharing one): a message from it counts for both.
+    const whose = new Map<string, Array<{ id: string; fullName: string }>>()
     for (const p of people) {
       const stages = [p.buyerStage, p.sellerStage].filter((s): s is string => s !== null)
       if (stages.length > 0 && stages.every((s) => s === NOT_A_LEAD)) continue
       if (alerted.has(p.id) || own.has(p.address.toLowerCase())) continue
-      whose.set(p.address.toLowerCase(), { id: p.id, fullName: p.fullName })
+      whose.set(p.address.toLowerCase(), [...(whose.get(p.address.toLowerCase()) ?? []), { id: p.id, fullName: p.fullName }])
     }
     const wrote: WroteRow[] = []
     if (whose.size > 0) {
@@ -49,16 +50,12 @@ export async function todayList(db: Db, workspaceId: string, now = new Date()): 
       for (const m of recent) {
         if (m.sentAt.getTime() > now.getTime()) continue
         if (m.direction === 'in') {
-          const who = whose.get((m.fromEmail ?? '').toLowerCase())
-          if (who) later(lastIn, who.id, m.sentAt.getTime())
+          for (const who of whose.get((m.fromEmail ?? '').toLowerCase()) ?? []) later(lastIn, who.id, m.sentAt.getTime())
         } else {
-          for (const a of addressesIn(m.toLine)) {
-            const who = whose.get(a)
-            if (who) later(lastOut, who.id, m.sentAt.getTime())
-          }
+          for (const a of addressesIn(m.toLine)) for (const who of whose.get(a) ?? []) later(lastOut, who.id, m.sentAt.getTime())
         }
       }
-      const names = new Map([...whose.values()].map((w) => [w.id, w.fullName]))
+      const names = new Map([...whose.values()].flat().map((w) => [w.id, w.fullName]))
       for (const [id, at] of lastIn) {
         // She wrote back since, or tapped Done since: nothing to show. They return only if they write again.
         if ((lastOut.get(id) ?? 0) > at || (done.get(id) ?? 0) >= at) continue

@@ -182,6 +182,46 @@ describe('the morning email in Settings', () => {
   })
 })
 
+describe('what the reviewer found on the screens (Dec 2, 2026)', () => {
+  const src = (f: string) => readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8')
+
+  it('plain Yes sends exactly what the card shows, and Cancel puts back everything she changed', () => {
+    const screen = src('notes/notes-screen.tsx')
+    // Yes on the card: the proposal's own person, part, words and value. Never the Change boxes.
+    expect(screen).toContain('yes({ data: { factId: fact.id, contactId: fact.contactId!, part: fact.part, text: fact.text, value: fact.value, relation: fact.relation } })')
+    expect(screen).toMatch(/<Button disabled=\{busy\} onClick=\{\(\) => void yesAsShown\(\)\}>\s*Yes\s*<\/Button>/)
+    // Cancel: every box is set back to the proposal before the boxes close.
+    const cancel = screen.slice(screen.indexOf('function cancel()'), screen.indexOf('return (', screen.indexOf('function cancel()')))
+    for (const reset of ['setPart(fact.part)', 'setText(fact.text)', "setValue(fact.value ?? '')", 'setPerson(', 'setRelation(', 'setChanging(false)']) expect(cancel, reset).toContain(reset)
+    expect(screen).toMatch(/onClick=\{cancel\}>\s*Cancel/)
+    expect(screen).not.toContain('onClick={() => setChanging(false)}')
+  })
+
+  it('the name her note gives never travels in a web address: only the fact’s id does, and the name is read on the server', async () => {
+    expect(src('notes/notes-screen.tsx')).toContain('search={{ fact: fact.id }}')
+    expect(src('notes/notes-screen.tsx')).not.toMatch(/search=\{\{[^}]*name/)
+    expect(src('routes/_in/_frame/contacts_.new.tsx')).not.toMatch(/s\.name|name\?: string/)
+    await notes.addNote(agent.me, { text: 'Met Carla Reyes, she wants a rambler', aboutContactId: null })
+    const added = (await notes.notesPage(agent.me)).waiting.find((n) => n.text.startsWith('Met Carla'))!
+    await sortNote({ db, sorter: async () => ({ result: { facts: [{ text: 'Wants a rambler', person: null, personName: 'Carla Reyes', part: 'personal', value: null, relation: null }] }, costDollars: 0 }), on: true }, agent.me.workspaceId, added.id)
+    const f = (await notes.notesPage(agent.me)).waiting.find((n) => n.id === added.id)!.facts[0]!
+    expect(await notes.newPersonName(agent.me, f.id)).toBe('Carla Reyes')
+    // Not for a helper, not for another agent, and not once it has been answered.
+    expect(await notes.newPersonName(helper.me, f.id)).toBeNull()
+    expect(await notes.newPersonName(other.me, f.id)).toBeNull()
+    await notes.keep(agent.me, f.id)
+    expect(await notes.newPersonName(agent.me, f.id)).toBeNull()
+  })
+
+  it('a "from your note on" line shows only while that detail is still on the page, and once however many notes said it', () => {
+    const parts = src('contacts/contact-parts.tsx')
+    expect(parts).toContain('s.fromNote && kinds.includes(s.kind) && stillThere(page, s.kind, s.value)')
+    const still = parts.slice(parts.indexOf('function stillThere'), parts.indexOf('export function FromNotes'))
+    for (const check of ['page.dates[', 'page.personalNotes', 'page.reach.bestTimes', 'page.buyerWants.mustHaves', 'page.sellerWants.whatMatters', 'page.household?.family.some']) expect(still, check).toContain(check)
+    expect(parts).toContain('!all.slice(i + 1).some((o) => o.kind === s.kind && o.value === s.value)')
+  })
+})
+
 describe('the help pages name the buttons exactly as the screens do', () => {
   const src = (f: string) => readFileSync(fileURLToPath(new URL(`../src/${f}`, import.meta.url)), 'utf8')
   const help = (f: string) => readFileSync(fileURLToPath(new URL(`../../docs/help/${f}`, import.meta.url)), 'utf8').replace(/\s+/g, ' ')

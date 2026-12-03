@@ -3,7 +3,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { signedInOnly } from '@/auth/auth.functions'
 import { factRef, factYes, newNoteInput, newPersonInput, noteRef } from './notes.schema'
-import { addNote, byHand, keep, no, notesPage, toNewPerson, yes } from './notes.server'
+import { addNote, byHand, keep, newPersonName, no, notesPage, toNewPerson, yes } from './notes.server'
 
 export const getNotes = createServerFn({ method: 'GET' })
   .middleware([signedInOnly])
@@ -39,3 +39,9 @@ export const factToNewPersonFn = createServerFn({ method: 'POST' })
   .middleware([signedInOnly])
   .validator(newPersonInput)
   .handler(({ context, data }) => toNewPerson(context.me, data.factId, data.contactId))
+
+// POST, like every read of her words: the answer is never kept by a browser or a host as a remembered page.
+export const factNameFn = createServerFn({ method: 'POST' })
+  .middleware([signedInOnly])
+  .validator(factRef)
+  .handler(({ context, data }) => newPersonName(context.me, data.factId))

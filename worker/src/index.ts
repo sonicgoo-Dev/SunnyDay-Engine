@@ -20,8 +20,9 @@ async function main() {
   const thinker = settings.ANTHROPIC_API_KEY ? claudeThinker(settings.ANTHROPIC_API_KEY) : null
   const spotter = settings.ANTHROPIC_API_KEY ? claudeSpotter(settings.ANTHROPIC_API_KEY) : null
   const sorter = settings.ANTHROPIC_API_KEY ? claudeSorter(settings.ANTHROPIC_API_KEY) : null
-  // The sender of system mail (Build 6): Amazon SES, in the region the settings name. Without all four, nothing is sent.
-  const sender = settings.SES_REGION && settings.SES_ACCESS_KEY_ID && settings.SES_SECRET_ACCESS_KEY ? sesSender(settings) : null
+  // The sender of system mail (Build 6): Amazon SES, in the region the settings name, through SunnyDay's own configuration set.
+  // Without all four of these, nothing is sent.
+  const sender = settings.SES_REGION && settings.SES_CONFIGURATION_SET && settings.SES_ACCESS_KEY_ID && settings.SES_SECRET_ACCESS_KEY ? sesSender(settings) : null
   const deps: WorkerDeps = { db, settings, fetch, thinker, spotter, sorter, sender, log: (line) => console.log(line) }
   console.log(settings.NOTE_SORTER === 'on' ? '[worker] The Note Sorter is switched on.' : '[worker] The Note Sorter is switched off (NOTE_SORTER is not "on"). Notes are saved and wait.')
   console.log(settings.MORNING_EMAIL === 'on' && sender && settings.MORNING_EMAIL_FROM && settings.APP_URL ? '[worker] The morning email is switched on.' : '[worker] The morning email is switched off (MORNING_EMAIL is not "on", or the sender is not set up). Nothing is sent.')

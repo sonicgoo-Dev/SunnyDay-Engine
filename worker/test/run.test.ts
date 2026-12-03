@@ -401,8 +401,8 @@ describe('notes and the morning email, as the worker meets them', () => {
   })
 
   it('switched on, her 7:00 AM becomes one job, and the worker sends it to her and only her', async () => {
-    const on = { ...deps, sender, settings: sesOn }
-    // 7:00 AM Pacific on Dec 2, 2026.
+    // The worker's clock reads 7:01 AM Pacific on Dec 2, 2026.
+    const on = { ...deps, sender, settings: sesOn, now: () => new Date('2026-12-02T15:01:00Z') }
     expect(await morningRounds(morningDeps(on), new Date('2026-12-02T15:00:00Z'))).toBeGreaterThanOrEqual(1)
     const mine = (await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => j.workspaceId === e)
     expect(mine.map((j) => j.payload)).toEqual([{ day: '2026-12-02' }])
@@ -414,11 +414,25 @@ describe('notes and the morning email, as the worker meets them', () => {
     expect((await morningView(db, e)).ready).toBe(true)
   })
 
+  it('a morning email whose job waited all morning (the worker was down) is not sent in the afternoon: the day is skipped, and it is not a failure', async () => {
+    const before = sent.length
+    await enqueue(db, { workspaceId: e, kind: MORNING_EMAIL, payload: { day: '2026-12-01' }, dedupe: '2026-12-01' })
+    // 1:00 PM Pacific on Dec 1: six hours after her time.
+    expect(await workDueJobs({ ...deps, sender, settings: sesOn, now: () => new Date('2026-12-01T21:00:00Z') })).toMatchObject({ done: 1, failed: 0 })
+    expect(sent).toHaveLength(before)
+    expect((await morningView(db, e)).lastFailed).toBe(false)
+  })
+
+  it('the sender is made only when all four Amazon settings are there, SunnyDay’s own configuration set among them', () => {
+    const index = readFileSync(fileURLToPath(new globalThis.URL('../src/index.ts', import.meta.url)), 'utf8')
+    expect(index).toContain('settings.SES_REGION && settings.SES_CONFIGURATION_SET && settings.SES_ACCESS_KEY_ID && settings.SES_SECRET_ACCESS_KEY ? sesSender(settings) : null')
+  })
+
   it('a morning email Amazon keeps refusing is given up on after five tries, and Settings says so', async () => {
     const refusing: MailSender = async () => {
       throw Object.assign(new Error(`Email address is not verified: ${HER}`), { name: 'MessageRejected' })
     }
-    const on = { ...deps, sender: refusing, settings: sesOn }
+    const on = { ...deps, sender: refusing, settings: sesOn, now: () => new Date('2026-12-03T15:01:00Z') }
     await enqueue(db, { workspaceId: e, kind: MORNING_EMAIL, payload: { day: '2026-12-03' }, dedupe: '2026-12-03' })
     const lines: string[] = []
     for (let i = 0; i < 5; i++) {

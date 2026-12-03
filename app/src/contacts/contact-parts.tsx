@@ -64,17 +64,34 @@ function CameFrom({ page, kind, value }: { page: Page; kind: string; value: stri
 /**
  * Build 6: under a part of the page, each detail she approved from one of
  * her notes, with "from your note on" and the date. Her own typing shows
- * nothing here.
+ * nothing here. A line shows only while that detail is still on the page:
+ * once she edits it away, its line goes too.
  */
-const NOTE_DATE_NAMES: Record<string, string> = { birthday: 'Birthday', anniversary: 'Wedding anniversary', home_purchase: 'Home purchase date' }
+const NOTE_DATES: Record<string, { name: string; key: keyof Page['dates'] }> = {
+  birthday: { name: 'Birthday', key: 'birthday' },
+  anniversary: { name: 'Wedding anniversary', key: 'weddingAnniversary' },
+  home_purchase: { name: 'Home purchase date', key: 'homePurchaseDate' },
+}
+function stillThere(page: Page, kind: string, value: string): boolean {
+  const holds = (text: string | null | undefined) => (text ?? '').includes(value)
+  if (kind in NOTE_DATES) return page.dates[NOTE_DATES[kind]!.key] === value
+  if (kind === 'personal') return holds(page.personalNotes)
+  if (kind === 'reach') return holds(page.reach.bestTimes)
+  if (kind === 'buying') return holds(page.buyerWants.mustHaves)
+  if (kind === 'selling') return holds(page.sellerWants.whatMatters)
+  if (kind === 'family') return page.household?.family.some((f) => f.name === value) ?? false
+  return false
+}
 export function FromNotes({ page, kinds }: { page: Page; kinds: string[] }) {
-  const rows = page.sources.filter((s) => s.fromNote && kinds.includes(s.kind))
+  const all = page.sources.filter((s) => s.fromNote && kinds.includes(s.kind) && stillThere(page, s.kind, s.value))
+  // One line for a detail, however many notes said it: the newest.
+  const rows = all.filter((s, i) => !all.slice(i + 1).some((o) => o.kind === s.kind && o.value === s.value))
   if (rows.length === 0) return null
   return (
     <ul className="flex flex-col gap-1 border-t pt-3 text-sm text-muted-foreground">
       {rows.map((s, i) => (
         <li key={i} className="break-words">
-          {NOTE_DATE_NAMES[s.kind] ?? s.value} · {s.line}
+          {NOTE_DATES[s.kind]?.name ?? s.value} · {s.line}
         </li>
       ))}
     </ul>

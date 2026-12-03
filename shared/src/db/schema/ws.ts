@@ -639,7 +639,8 @@ export const todayDone = wsSchema.table(
   (t) => [primaryKey({ columns: [t.workspaceId, t.contactId] })],
 )
 
-export const MORNING_OUTCOMES = ['sending', 'sent', 'failed'] as const
+/** sending: being tried. sent: handed to the sender. failed: given up on. skipped: its time had passed (the worker was down). */
+export const MORNING_OUTCOMES = ['sending', 'sent', 'failed', 'skipped'] as const
 /** One row per workspace per calendar day (her own calendar), so a day's morning email goes once and only once. No words in it. */
 export const morningSent = wsSchema.table(
   'morning_sent',

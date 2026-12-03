@@ -51,7 +51,7 @@ SunnyDay (`sunnyday-web`, `sunnyday-ios`) is reference only.
    System mail (the morning email and alerts) is SunnyDay writing to
    the agent herself: it goes only to her own sign-in address, and is
    never sent to a client or anyone else (Eric, Dec 2, 2026, Build 6).
-   `shared/test/morning.test.ts` proves it can go only to that address.
+   `shared/test/today.test.ts` proves it can go only to that address.
 4. **A mailbox is read, never changed.** Never delete a sent email or a
    draft the agent edited.
 5. **A deal's timeline is live only after the agent approves it.**
@@ -418,8 +418,11 @@ State the server keeps (database pool, ready flag) hangs off one
   `send.ts` is the only file that hands mail to Amazon SES, and its
   address comes from one place: `agentAddress` (the agent's sign-in
   address, while she is invited). The subject holds counts only. The
-  body holds what Today holds: full names, never a nickname, never the
-  words of a message or a note.
+  body holds Today's list as names, the kind of lead and days: full
+  names, never a nickname, never the words of a message or a note, and
+  not the line on what a lead wants (that can be their own words). The
+  day is marked sent before the email is handed over, so a day goes
+  once at most, even if the worker stops half-way.
 - **When it goes**: once a minute the worker asks, per workspace, what
   her own clock says now (`localNow`, `morningDue`). Never worked out
   ahead, so the clock changes need no special care. One row per

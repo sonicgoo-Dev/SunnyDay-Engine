@@ -91,7 +91,8 @@ export async function sortNote(deps: NoteDeps, workspaceId: string, noteId: stri
   const held = holdToTheNote(out.facts, text, people.map((p) => p.n))
   // Placed by hand: the one person the note plainly names, or whose page she was on, is still offered as a first guess.
   const clear = people.find((p) => p.contactId === start.who.clear)
-  if (held.length === 1 && held[0]!.part === 'story' && held[0]!.person === null && held[0]!.personName === null && out.facts.length === 0 && clear) held[0]!.person = clear.n
+  const wholeNote = held.length === 1 && held[0]!.part === 'story' && held[0]!.person === null && held[0]!.text === holdToTheNote([], text, [])[0]!.text
+  if (wholeNote && clear) held[0]!.person = clear.n
   return (await putFacts(db, workspaceId, noteId, held, people)) ? 'sorted' : 'gone'
 }
 

@@ -25,6 +25,10 @@ async function settle(tx: InWorkspace, noteId: string): Promise<void> {
 }
 
 async function waitingFact(tx: InWorkspace, factId: string) {
+  // The note is locked first, so two answers to facts of one note take turns: the second sees the first, and the note is filed when the last one lands.
+  const [of] = await tx.select({ noteId: noteFact.noteId }).from(noteFact).where(eq(noteFact.id, factId))
+  if (!of) throw new NoteRefused(ANSWERED)
+  await tx.select({ id: note.id }).from(note).where(eq(note.id, of.noteId)).for('update')
   const [f] = await tx.select().from(noteFact).where(eq(noteFact.id, factId)).for('update')
   if (!f || f.answer !== 'waiting') throw new NoteRefused(ANSWERED)
   return f
@@ -42,6 +46,7 @@ export async function sayYesToFact(db: Db, workspaceId: string, yes: FactYes, by
     // The person comes from the browser: looked up inside the wall, which hides everyone else's people.
     const [c] = await tx.select().from(contact).where(eq(contact.id, yes.contactId)).for('update')
     if (!n || !c) throw new NoteRefused('That person is no longer in your contacts. Choose someone else.')
+    if (c.putAwayAt !== null) throw new NoteRefused(`${c.fullName} is put away. Bring them back first, or choose someone else.`)
     const first = c.fullName.trim().split(/\s+/)[0] ?? c.fullName
     const now = new Date()
     const value = partHoldsOne(yes.part) ? cleanValue(yes.part, yes.value) : null
@@ -184,4 +189,10 @@ export async function fileToNewPerson(db: Db, workspaceId: string, factId: strin
     if (!(err instanceof NoteRefused) || f.part === 'personal') throw err
     return sayYesToFact(db, workspaceId, { ...yes, part: 'personal', value: null, relation: null }, byUserId)
   }
+}
+
+/** The name a waiting fact gives for someone who is not in her contacts, for the Add screen. Read on the server, so her words never travel in a web address. */
+export async function factPersonName(db: Db, workspaceId: string, factId: string): Promise<string | null> {
+  const [f] = await inWorkspace(db, workspaceId, (tx) => tx.select({ personName: noteFact.personName, answer: noteFact.answer }).from(noteFact).where(eq(noteFact.id, factId)))
+  return f && f.answer === 'waiting' ? f.personName : null
 }

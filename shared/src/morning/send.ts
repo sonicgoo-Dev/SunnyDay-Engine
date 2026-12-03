@@ -12,7 +12,7 @@ import { morningSent, setting, workspace } from '../db/schema/index.js'
 import { inWorkspace } from '../db/workspace.js'
 import { enqueue } from '../jobs/queue.js'
 import { todayList } from '../today/list.js'
-import { localNow, morningDue, nothingToday } from '../today/rules.js'
+import { LATE_MINUTES, localNow, morningDue, nothingToday } from '../today/rules.js'
 import { putSetting, timeZoneOf } from '../today/zone.js'
 import { morningLetter } from './letter.js'
 import { READY, agentAddress, morningChoice } from './settings.js'
@@ -30,7 +30,7 @@ export function sesSender(s: SesSettings): MailSender {
       new SendEmailCommand({
         FromEmailAddress: mail.from,
         Destination: { ToAddresses: [mail.to] },
-        ...(s.SES_CONFIGURATION_SET ? { ConfigurationSetName: s.SES_CONFIGURATION_SET } : {}),
+        ConfigurationSetName: s.SES_CONFIGURATION_SET,
         Content: {
           Simple: {
             Subject: { Data: mail.subject, Charset: 'UTF-8' },
@@ -84,7 +84,7 @@ export async function morningRounds(deps: MorningDeps, now = new Date()): Promis
   return queued
 }
 
-export type MorningOutcome = 'sent' | 'already' | 'off' | 'nobody'
+export type MorningOutcome = 'sent' | 'already' | 'off' | 'nobody' | 'too_late'
 
 /**
  * Sends one workspace's morning email for one day: the same list Today
@@ -95,6 +95,7 @@ export async function sendMorningEmail(deps: MorningDeps, workspaceId: string, d
   if (!ready(deps)) return 'off'
   const to = await agentAddress(deps.db, workspaceId)
   if (!to) return 'nobody'
+  const mine = and(eq(morningSent.workspaceId, workspaceId), eq(morningSent.day, day))
   const start = await inWorkspace(deps.db, workspaceId, async (tx) => {
     const zone = await timeZoneOf(tx, workspaceId)
     const choice = await morningChoice(tx, workspaceId)
@@ -103,13 +104,28 @@ export async function sendMorningEmail(deps: MorningDeps, workspaceId: string, d
     if (!choice.on || !choice.days[weekday]) return 'off' as const
     await tx.insert(morningSent).values({ workspaceId, day }).onConflictDoNothing()
     const [row] = await tx.select().from(morningSent).where(and(eq(morningSent.workspaceId, workspaceId), eq(morningSent.day, day))).for('update')
-    return row?.outcome === 'sent' ? ('already' as const) : { zone }
+    if (row?.outcome === 'sent' || row?.outcome === 'skipped') return 'already' as const
+    // The job waited too long (the worker was down): a morning email in the afternoon helps nobody. The day is skipped.
+    const here = localNow(zone, now)
+    const [h, min] = choice.time.split(':').map(Number) as [number, number]
+    if (here.day !== day || here.minutes >= h * 60 + min + LATE_MINUTES) {
+      await tx.update(morningSent).set({ outcome: 'skipped', at: new Date() }).where(mine)
+      return 'too_late' as const
+    }
+    return { zone }
   })
-  if (start === 'off' || start === 'already') return start
+  if (start === 'off' || start === 'already' || start === 'too_late') return start
   const list = await todayList(deps.db, workspaceId, now)
   const letter = morningLetter(list, { appUrl: deps.appUrl, timeZone: start.zone })
-  await deps.sender!({ from: deps.from, to, ...letter, settingsUrl: `${deps.appUrl}/settings` })
-  await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ outcome: 'sent', quiet: nothingToday(list), at: new Date() }).where(and(eq(morningSent.workspaceId, workspaceId), eq(morningSent.day, day))))
+  // The day is marked as sent BEFORE the email is handed over, and unmarked only if the sender says no.
+  // So if the worker stops in the middle, the day is never sent a second time: one email at most, always.
+  await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ outcome: 'sent', quiet: nothingToday(list), at: new Date() }).where(mine))
+  try {
+    await deps.sender!({ from: deps.from, to, ...letter, settingsUrl: `${deps.appUrl}/settings` })
+  } catch (err) {
+    await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ outcome: 'sending' }).where(mine))
+    throw err
+  }
   return 'sent'
 }
 
