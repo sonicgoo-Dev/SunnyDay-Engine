@@ -8,7 +8,7 @@
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 import { and, eq, gte } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
-import { morningSent, workspace } from '../db/schema/index.js'
+import { morningSent, setting, workspace } from '../db/schema/index.js'
 import { inWorkspace } from '../db/workspace.js'
 import { enqueue } from '../jobs/queue.js'
 import { todayList } from '../today/list.js'
@@ -68,7 +68,9 @@ export async function morningRounds(deps: MorningDeps, now = new Date()): Promis
   let queued = 0
   for (const w of all) {
     const day = await inWorkspace(deps.db, w.id, async (tx) => {
-      await putSetting(tx, w.id, READY, ready(deps) ? 'yes' : 'no')
+      // Settings is told whether the sender is ready. Written only when it changes, not every minute.
+      const [was] = await tx.select({ value: setting.value }).from(setting).where(and(eq(setting.workspaceId, w.id), eq(setting.name, READY)))
+      if (was?.value !== (ready(deps) ? 'yes' : 'no')) await putSetting(tx, w.id, READY, ready(deps) ? 'yes' : 'no')
       if (!ready(deps)) return null
       const zone = await timeZoneOf(tx, w.id)
       // Any day near today that already has its email, whatever became of it.
