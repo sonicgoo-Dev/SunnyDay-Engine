@@ -376,6 +376,14 @@ it happens:
 The test leads were removed afterwards with the one-time clean-up
 command, which stays in the code.
 
+**Build 6 status (Dec 2, 2026):** built on the branch
+`build-06-notes-today-morning-email`, with its help pages. Not on main,
+not live, not ticked. Both switches are off (`NOTE_SORTER`,
+`MORNING_EMAIL`). Waiting for Eric: his look at the screens, the Amazon
+SES steps (`docs/plans/build-06-amazon-ses-setup.md`), `npm run
+notes:try` and `npm run guide:try` with his own key, one real morning
+email to his own address, and his go-ahead.
+
 ## Still needed, from whom, by which build
 
 | Needed | From | By build |
