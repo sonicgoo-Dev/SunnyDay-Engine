@@ -240,7 +240,7 @@ export const customValue = wsSchema.table(
 
 export const STORY_KINDS = ['added', 'stage', 'note', 'found', 'household', 'put_away', 'brought_back', 'form'] as const
 export type StoryKind = (typeof STORY_KINDS)[number]
-export type StoryBody = { text?: string; side?: 'buyer' | 'seller'; from?: string | null; to?: string; was?: string; withName?: string; via?: 'list_builder' | 'lead_capture'; /** Build 5, rule 6: where a captured lead came from, written at the moment of capture. */ source?: string }
+export type StoryBody = { /** Build 6: the note these words were approved from. One story line per note per person. */ noteId?: string; text?: string; side?: 'buyer' | 'seller'; from?: string | null; to?: string; was?: string; withName?: string; via?: 'list_builder' | 'lead_capture'; /** Build 5, rule 6: where a captured lead came from, written at the moment of capture. */ source?: string }
 
 /** The story: each thing that happened to this person, newest first. Emails are read from mail_message, not copied here. */
 export const storyEvent = wsSchema.table(
@@ -344,7 +344,7 @@ export type ListProposal = {
   foundByOther: string | null
 }
 /** Where a detail came from: a dated email, Google Contacts or the phone file. */
-export type DetailFrom = { from: 'email' | 'google' | 'phone'; at?: string; subject?: string }
+export type DetailFrom = { from: 'email' | 'google' | 'phone' | 'note'; at?: string; subject?: string; /** Build 6: the note a detail was approved from. */ noteId?: string }
 export type FoundDetail = {
   id: string
   kind: 'phone' | 'email' | 'address' | 'partner' | 'company'
@@ -560,4 +560,97 @@ export const guideQuestion = wsSchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('guide_question_when').on(t.workspaceId, t.createdAt)],
+)
+
+// ---- Notes, Today and the morning email (Build 6) -----------------------------
+
+/** sorting: waits for the Note Sorter. asking: its facts wait for her Yes or No. filed: every fact has her answer. */
+export const NOTE_STATES = ['sorting', 'asking', 'filed'] as const
+export type NoteState = (typeof NOTE_STATES)[number]
+/** Why a note still waits for the Sorter: the month's AI limit, no key, or the Sorter not switched on yet. */
+export const NOTE_PAUSES = ['limit', 'not_ready', 'off'] as const
+export type NotePause = (typeof NOTE_PAUSES)[number]
+
+/**
+ * A note she typed or spoke. Her words, exactly, and only words: no sound
+ * ever reaches SunnyDay. Nothing in it is on anyone's page until she says
+ * Yes to a fact (note_fact).
+ */
+export const note = wsSchema.table(
+  'note',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    text: text('text').notNull(),
+    /** Who added it: the agent or a helper. Only the agent approves where its facts go. */
+    byUserId: text('by_user_id'),
+    /** The person whose page she was on when she tapped Note, as a first guess. */
+    aboutContactId: uuid('about_contact_id').references(() => contact.id, { onDelete: 'set null' }),
+    state: text('state', { enum: NOTE_STATES }).notNull().default('sorting'),
+    pausedWhy: text('paused_why', { enum: NOTE_PAUSES }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    filedAt: timestamp('filed_at', { withTimezone: true }),
+  },
+  (t) => [index('note_by_state').on(t.workspaceId, t.state, t.createdAt)],
+)
+
+/** waiting: she has not answered. yes: saved to a person's page. no: saved nowhere. kept: kept as a note on its own, about nobody. */
+export const FACT_ANSWERS = ['waiting', 'yes', 'no', 'kept'] as const
+export type FactAnswer = (typeof FACT_ANSWERS)[number]
+
+/** One fact from a note, with the person and the part of their page proposed for it. Only ever a proposal until her Yes. */
+export const noteFact = wsSchema.table(
+  'note_fact',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    noteId: uuid('note_id')
+      .notNull()
+      .references(() => note.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull().default(0),
+    /** The fact in plain words, held to the words of her note. */
+    text: text('text').notNull(),
+    /** The person proposed, then the person it was filed to. Null: nobody she knows. */
+    contactId: uuid('contact_id').references(() => contact.id, { onDelete: 'set null' }),
+    /** The name as her note says it, when it names nobody she knows. */
+    personName: text('person_name'),
+    /** Which part of the page: a key of NOTE_PARTS (notes/rules.ts). */
+    part: text('part').notNull(),
+    /** For a part that holds one thing (a phone, a date, a family member's name): that thing. */
+    value: text('value'),
+    /** For the Family part: partner, child, parent or other. */
+    relation: text('relation'),
+    answer: text('answer', { enum: FACT_ANSWERS }).notNull().default('waiting'),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+  },
+  (t) => [index('note_fact_by_note').on(t.noteId, t.position), index('note_fact_by_contact').on(t.contactId)],
+)
+
+/** Today's "Wrote to you": she tapped Done for this person. They return only if they write again after this moment. */
+export const todayDone = wsSchema.table(
+  'today_done',
+  {
+    workspaceId: workspaceId(),
+    contactId: uuid('contact_id')
+      .notNull()
+      .references(() => contact.id, { onDelete: 'cascade' }),
+    doneAt: timestamp('done_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.contactId] })],
+)
+
+export const MORNING_OUTCOMES = ['sending', 'sent', 'failed'] as const
+/** One row per workspace per calendar day (her own calendar), so a day's morning email goes once and only once. No words in it. */
+export const morningSent = wsSchema.table(
+  'morning_sent',
+  {
+    workspaceId: workspaceId(),
+    /** The day by her own calendar, "2026-12-02". */
+    day: text('day').notNull(),
+    outcome: text('outcome', { enum: MORNING_OUTCOMES }).notNull().default('sending'),
+    /** True when the email said "Nothing needs you today." */
+    quiet: boolean('quiet').notNull().default(false),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.day] })],
 )

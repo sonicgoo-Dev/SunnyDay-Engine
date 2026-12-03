@@ -81,10 +81,12 @@ export const DETAIL_NAMES: Record<DetailKind, string> = { phone: 'Phone', email:
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** "from an email on Mar 3, 2025", "from Google Contacts", "from your phone contacts". */
-export function sourceLine(s: { from: 'email' | 'google' | 'phone'; at?: string | undefined }): string {
+export function sourceLine(s: { from: 'email' | 'google' | 'phone' | 'note'; at?: string | undefined }): string {
   if (s.from === 'google') return 'from Google Contacts'
   if (s.from === 'phone') return 'from your phone contacts'
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s.at ?? '')
+  // Build 6: a detail she approved from one of her own notes.
+  if (s.from === 'note') return m ? `from your note on ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : 'from your note'
   return m ? `from an email on ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : 'from an email'
 }
 

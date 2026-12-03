@@ -1,0 +1,117 @@
+// System mail (Build 6): the morning email. This is the one file that
+// hands mail to Amazon SES, and it is SunnyDay writing to the agent
+// herself (the sentence beside rule 3). It can go to one address only:
+// the sign-in address of the agent who owns the workspace, looked up here
+// (agentAddress) and never handed in. Nothing here can write to a client.
+// No mailbox is read or changed. The region, the keys and the sender's
+// address come from the host's settings alone (rules 7 and 10).
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
+import { and, eq, gte } from 'drizzle-orm'
+import type { Db } from '../db/client.js'
+import { morningSent, workspace } from '../db/schema/index.js'
+import { inWorkspace } from '../db/workspace.js'
+import { enqueue } from '../jobs/queue.js'
+import { todayList } from '../today/list.js'
+import { localNow, morningDue, nothingToday } from '../today/rules.js'
+import { putSetting, timeZoneOf } from '../today/zone.js'
+import { morningLetter } from './letter.js'
+import { READY, agentAddress, morningChoice } from './settings.js'
+
+export type MailOut = { from: string; to: string; subject: string; text: string; html: string; settingsUrl: string }
+export type MailSender = (mail: MailOut) => Promise<void>
+
+export type SesSettings = { SES_REGION: string; SES_ACCESS_KEY_ID: string; SES_SECRET_ACCESS_KEY: string; SES_CONFIGURATION_SET: string }
+
+/** The real sender: Amazon SES, in the region the settings name, through SunnyDay's own configuration set. */
+export function sesSender(s: SesSettings): MailSender {
+  const client = new SESv2Client({ region: s.SES_REGION, credentials: { accessKeyId: s.SES_ACCESS_KEY_ID, secretAccessKey: s.SES_SECRET_ACCESS_KEY }, maxAttempts: 2 })
+  return async (mail) => {
+    await client.send(
+      new SendEmailCommand({
+        FromEmailAddress: mail.from,
+        Destination: { ToAddresses: [mail.to] },
+        ...(s.SES_CONFIGURATION_SET ? { ConfigurationSetName: s.SES_CONFIGURATION_SET } : {}),
+        Content: {
+          Simple: {
+            Subject: { Data: mail.subject, Charset: 'UTF-8' },
+            Body: { Text: { Data: mail.text, Charset: 'UTF-8' }, Html: { Data: mail.html, Charset: 'UTF-8' } },
+            Headers: [{ Name: 'List-Unsubscribe', Value: `<${mail.settingsUrl}>` }],
+          },
+        },
+      }),
+    )
+  }
+}
+
+export type MorningDeps = {
+  db: Db
+  /** Null when the sender is not set up in the host's settings. */
+  sender: MailSender | null
+  /** MORNING_EMAIL=on in the host's settings. */
+  on: boolean
+  /** "SunnyDay <today@sunnydaycrm.com>" */
+  from: string
+  appUrl: string
+}
+
+export const MORNING_EMAIL = 'morning.email'
+const ready = (deps: MorningDeps) => deps.on && deps.sender !== null && deps.from !== '' && deps.appUrl !== ''
+
+/**
+ * The once-a-minute round: for each workspace, is her morning email due
+ * right now, by her own clock? If so, one job is queued for that day. Also
+ * tells each workspace's Settings screen whether the sender is ready.
+ * Returns how many were queued.
+ */
+export async function morningRounds(deps: MorningDeps, now = new Date()): Promise<number> {
+  const all = await deps.db.select({ id: workspace.id }).from(workspace)
+  let queued = 0
+  for (const w of all) {
+    const day = await inWorkspace(deps.db, w.id, async (tx) => {
+      await putSetting(tx, w.id, READY, ready(deps) ? 'yes' : 'no')
+      if (!ready(deps)) return null
+      const zone = await timeZoneOf(tx, w.id)
+      // Any day near today that already has its email, whatever became of it.
+      const sent = await tx.select({ day: morningSent.day }).from(morningSent).where(gte(morningSent.day, localNow(zone, new Date(now.getTime() - 2 * 24 * 60 * 60_000)).day))
+      return morningDue(await morningChoice(tx, w.id), zone, now, sent.map((s) => s.day))
+    })
+    if (!day) continue
+    await enqueue(deps.db, { workspaceId: w.id, kind: MORNING_EMAIL, payload: { day }, dedupe: day })
+    queued++
+  }
+  return queued
+}
+
+export type MorningOutcome = 'sent' | 'already' | 'off' | 'nobody'
+
+/**
+ * Sends one workspace's morning email for one day: the same list Today
+ * shows, to the agent's own sign-in address and nowhere else. A quiet
+ * morning still sends "Nothing needs you today." A day is sent once.
+ */
+export async function sendMorningEmail(deps: MorningDeps, workspaceId: string, day: string, now = new Date()): Promise<MorningOutcome> {
+  if (!ready(deps)) return 'off'
+  const to = await agentAddress(deps.db, workspaceId)
+  if (!to) return 'nobody'
+  const start = await inWorkspace(deps.db, workspaceId, async (tx) => {
+    const zone = await timeZoneOf(tx, workspaceId)
+    const choice = await morningChoice(tx, workspaceId)
+    // Switched off, or the day unticked, since the job was queued: nothing is sent.
+    const weekday = new Date(`${day}T12:00:00Z`).getUTCDay()
+    if (!choice.on || !choice.days[weekday]) return 'off' as const
+    await tx.insert(morningSent).values({ workspaceId, day }).onConflictDoNothing()
+    const [row] = await tx.select().from(morningSent).where(and(eq(morningSent.workspaceId, workspaceId), eq(morningSent.day, day))).for('update')
+    return row?.outcome === 'sent' ? ('already' as const) : { zone }
+  })
+  if (start === 'off' || start === 'already') return start
+  const list = await todayList(deps.db, workspaceId, now)
+  const letter = morningLetter(list, { appUrl: deps.appUrl, timeZone: start.zone })
+  await deps.sender!({ from: deps.from, to, ...letter, settingsUrl: `${deps.appUrl}/settings` })
+  await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ outcome: 'sent', quiet: nothingToday(list), at: new Date() }).where(and(eq(morningSent.workspaceId, workspaceId), eq(morningSent.day, day))))
+  return 'sent'
+}
+
+/** Given up on after five tries: the day is marked, so it is not tried for ever and Settings can say so. */
+export async function morningGaveUp(db: Db, workspaceId: string, day: string): Promise<void> {
+  await inWorkspace(db, workspaceId, (tx) => tx.insert(morningSent).values({ workspaceId, day, outcome: 'failed' }).onConflictDoUpdate({ target: [morningSent.workspaceId, morningSent.day], set: { outcome: 'failed' } }))
+}
