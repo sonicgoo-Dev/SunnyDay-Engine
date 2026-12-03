@@ -12,3 +12,7 @@ coverage/
 playwright-report/
 test-results/
 wordpress/sunnyday-leads-*.zip
+
+# Not SunnyDay's to keep: Claude Code's own working folder, and a file that belongs to Oomph (Eric moves it himself).
+.claude/
+oomph-blog-memory.txt

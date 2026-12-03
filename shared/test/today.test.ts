@@ -470,6 +470,37 @@ describe('SENDING IT', () => {
     await inWorkspace(db, quiet, (tx) => tx.delete(morningSent))
   })
 
+  it('WHILE TESTING (MORNING_EMAIL_ONLY_TO) only the one named sign-in address gets an email: nobody else, by the round or by a job already queued', async () => {
+    const only = deps({ onlyTo: ' Agent-Quiet@Example.com ' })
+    await db.delete(job).where(eq(job.kind, MORNING_EMAIL))
+    sent.length = 0
+    await morningRounds(only, NOW)
+    expect((await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => [a, quiet].includes(j.workspaceId)).map((j) => j.workspaceId)).toEqual([quiet])
+    // Everyone else's Settings says it is not switched on yet; hers says it is.
+    expect((await morningView(db, a)).ready).toBe(false)
+    expect((await morningView(db, quiet)).ready).toBe(true)
+    // A job for someone else, queued before the limit was set, sends nothing and marks nothing.
+    const before = await inWorkspace(db, a, (tx) => tx.select().from(morningSent))
+    expect(await sendMorningEmail(only, a, '2026-12-05', NOW)).toBe('off')
+    expect(sent).toHaveLength(0)
+    expect(await inWorkspace(db, a, (tx) => tx.select().from(morningSent))).toEqual(before)
+    expect(await sendMorningEmail(only, quiet, '2026-12-02', NOW)).toBe('sent')
+    expect(sent.map((m) => m.to)).toEqual(['agent-quiet@example.com'])
+    // The named address is never where mail is sent: when it is nobody's sign-in address, nothing goes anywhere.
+    sent.length = 0
+    const stranger = deps({ onlyTo: 'someone-else@example.com' })
+    await db.delete(job).where(eq(job.kind, MORNING_EMAIL))
+    await inWorkspace(db, quiet, (tx) => tx.delete(morningSent))
+    await morningRounds(stranger, NOW)
+    expect((await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => [a, quiet].includes(j.workspaceId))).toEqual([])
+    for (const w of [a, quiet]) expect(await sendMorningEmail(stranger, w, '2026-12-02', NOW)).toBe('off')
+    expect(sent).toHaveLength(0)
+    expect(readFileSync(fileURLToPath(new URL('../src/morning/send.ts', import.meta.url)), 'utf8')).not.toMatch(/to: deps\.onlyTo|ToAddresses: \[[^\]]*onlyTo/)
+    // Put back as it was for the tests that follow.
+    await morningRounds(deps(), NOW)
+    await db.delete(job).where(eq(job.kind, MORNING_EMAIL))
+  })
+
   it('of two runs for one day only one sends: the day is taken under the lock, before the list is read', async () => {
     sent.length = 0
     const both = await Promise.all([sendMorningEmail(deps(), quiet, '2026-12-02', NOW), sendMorningEmail(deps(), quiet, '2026-12-02', NOW)])

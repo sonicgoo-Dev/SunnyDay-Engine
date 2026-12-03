@@ -446,6 +446,11 @@ State the server keeps (database pool, ready flag) hangs off one
   the code), SunnyDay's own configuration set and key (the temporary
   exception beside rule 9). `MORNING_EMAIL=on` (worker, by hand) lets
   it go; the worker tells Settings whether it is ready.
+  `MORNING_EMAIL_ONLY_TO` (worker, by hand, Eric, Dec 2, 2026): while it
+  holds an address, only the workspace whose agent signs in with that
+  address is sent to, and everyone else's Settings says not switched on
+  yet. It only narrows: it is never where mail is sent. Set it before
+  `MORNING_EMAIL`; emptying it is Eric's decision.
 - **Tables** (`ws`, behind the wall): `note`, `note_fact`,
   `today_done`, `morning_sent`.
 

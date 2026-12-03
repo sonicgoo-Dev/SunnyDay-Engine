@@ -17,7 +17,7 @@ import { keepOnItsOwn, sayNoToFact, sayYesToFact } from '../src/notes/file.js'
 import { NOTE_PARTS, factYes, holdToTheNote, newNoteInput, type SorterFact } from '../src/notes/rules.js'
 import { NOTE_SORTER, fileByHand, resumeNotes, sortNote, type NoteDeps } from '../src/notes/sort.js'
 import { NOTE_SORT, NoteRefused, notesView, saveNote } from '../src/notes/store.js'
-import { NOTE_TRY_SET, noteLooksWrong } from '../src/notes/try-set.js'
+import { NOTE_TRY_SET, factThrownAway, noteLooksWrong } from '../src/notes/try-set.js'
 import { whoIsIn } from '../src/notes/who.js'
 import { openTestDb } from './db.js'
 
@@ -646,6 +646,14 @@ describe('THE NOTE SORTER RUNS ON MADE-UP NOTES FIRST (npm run notes:try)', () =
     expect(noteLooksWrong(parkers!, holdToTheNote([fact('Has a dog and wants a fenced yard', 1)], parkers!.note, [1, 2]))).toEqual(['the whole answer was thrown away by the check, so she would place this note by hand'])
     const wrongPerson = holdToTheNote([fact('New cell is 360-555-0142', null, 'phone', { value: '360-555-0142' }), fact('Likes a call after six', 1, 'reach')], cell!.note, [1])
     expect(noteLooksWrong(cell!, wrongPerson).join(' ')).toMatch(/no fact goes to "phone" for person 1/)
+  })
+
+  it('the try counts each proposed fact the check throws away, so Eric can see whether strict is too strict', () => {
+    const note = 'Tom Parker wanted a rambler and has a dog named Biscuit'
+    expect(factThrownAway(fact('Wants a rambler', 1), note, [1])).toBe(true)
+    expect(factThrownAway(fact('Has a dog named Biscuit', 1), note, [1])).toBe(false)
+    const script = readFileSync(fileURLToPath(new URL('../src/scripts/notes-try.ts', import.meta.url)), 'utf8')
+    expect(script).toContain('proposed facts were thrown away by the check')
   })
 
   it('the script asks nothing and spends nothing without a key, and never opens the database', () => {

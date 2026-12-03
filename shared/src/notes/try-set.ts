@@ -3,7 +3,7 @@
 // Every person and every note here is invented. Nothing here calls the AI
 // or opens the database; the script does the asking.
 import type { SortInput } from '../ai/claude.js'
-import type { HeldFact } from './rules.js'
+import { holdToTheNote, type HeldFact, type SorterFact } from './rules.js'
 
 type Shown = SortInput['people'][number]
 const person = (n: number, name: string, withThem: string[] = [], kind: Shown['kind'] = 'client or lead'): Shown => ({ n, name, goesBy: null, kind, with: withThem })
@@ -50,4 +50,11 @@ export function noteLooksWrong(want: NoteTry, held: HeldFact[]): string[] {
   }
   for (const word of want.never ?? []) if (held.some((f) => f.text.toLowerCase().includes(word.toLowerCase()))) wrong.push(`a fact says "${word}", which should not be there`)
   return wrong
+}
+
+/** True when the check would not let this one proposed fact through: put to it alone, the answer comes back as the whole note to place by hand. */
+export function factThrownAway(f: SorterFact, note: string, shown: number[]): boolean {
+  const [only] = holdToTheNote([f], note, shown)
+  const [whole] = holdToTheNote([], note, shown)
+  return only!.part === 'story' && only!.text === whole!.text && f.text.replace(/\s+/g, ' ').trim() !== whole!.text
 }

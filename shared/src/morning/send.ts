@@ -49,6 +49,11 @@ export type MorningDeps = {
   sender: MailSender | null
   /** MORNING_EMAIL=on in the host's settings. */
   on: boolean
+  /**
+   * While testing (MORNING_EMAIL_ONLY_TO): the one sign-in address that may get a morning email. It is never
+   * where an email is sent; it only decides whether a workspace's own agent may be sent hers. Empty = no limit.
+   */
+  onlyTo?: string
   /** "SunnyDay <today@sunnydaycrm.com>" */
   from: string
   appUrl: string
@@ -56,6 +61,8 @@ export type MorningDeps = {
 
 export const MORNING_EMAIL = 'morning.email'
 const ready = (deps: MorningDeps) => deps.on && deps.sender !== null && deps.from !== '' && deps.appUrl !== ''
+/** While testing, only the workspace whose agent signs in with the one named address is sent anything. */
+const mayGo = (deps: MorningDeps, agent: string | null) => !deps.onlyTo?.trim() || (agent !== null && agent.trim().toLowerCase() === deps.onlyTo.trim().toLowerCase())
 
 /**
  * The once-a-minute round: for each workspace, is her morning email due
@@ -67,11 +74,13 @@ export async function morningRounds(deps: MorningDeps, now = new Date()): Promis
   const all = await deps.db.select({ id: workspace.id }).from(workspace)
   let queued = 0
   for (const w of all) {
+    // Ready for this workspace: the sender is set up and, while testing, this is the one workspace that may be sent to.
+    const on = ready(deps) && mayGo(deps, deps.onlyTo?.trim() ? await agentAddress(deps.db, w.id) : null)
     const day = await inWorkspace(deps.db, w.id, async (tx) => {
       // Settings is told whether the sender is ready. Written only when it changes, not every minute.
       const [was] = await tx.select({ value: setting.value }).from(setting).where(and(eq(setting.workspaceId, w.id), eq(setting.name, READY)))
-      if (was?.value !== (ready(deps) ? 'yes' : 'no')) await putSetting(tx, w.id, READY, ready(deps) ? 'yes' : 'no')
-      if (!ready(deps)) return null
+      if (was?.value !== (on ? 'yes' : 'no')) await putSetting(tx, w.id, READY, on ? 'yes' : 'no')
+      if (!on) return null
       const zone = await timeZoneOf(tx, w.id)
       // Any day near today that is settled: sent, skipped or given up on. A day handed back after the sender
       // refused ("sending") is not settled, so if its job was lost it is queued again; a job already waiting is never doubled.
@@ -96,6 +105,8 @@ export async function sendMorningEmail(deps: MorningDeps, workspaceId: string, d
   if (!ready(deps)) return 'off'
   const to = await agentAddress(deps.db, workspaceId)
   if (!to) return 'nobody'
+  // While testing, anyone but the one named sign-in address gets nothing, whatever job was queued.
+  if (!mayGo(deps, to)) return 'off'
   const mine = and(eq(morningSent.workspaceId, workspaceId), eq(morningSent.day, day))
   const start = await inWorkspace(deps.db, workspaceId, async (tx) => {
     const zone = await timeZoneOf(tx, workspaceId)

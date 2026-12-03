@@ -225,8 +225,32 @@ can wait for the "show Eric" step.
 | `SES_SECRET_ACCESS_KEY` | the Secret access key from step 4 |
 | `MORNING_EMAIL_FROM` | `SunnyDay <today@sunnydaycrm.com>` |
 | `APP_URL` | `https://app.sunnydaycrm.com` |
+| `MORNING_EMAIL_ONLY_TO` | your own sign-in address. Set this BEFORE `MORNING_EMAIL` |
 | `MORNING_EMAIL` | leave empty; `on` only on your go-ahead |
 | `NOTE_SORTER` | leave empty; `on` only on your go-ahead, after the made-up notes |
+
+## Step 6: one real email to you, and to nobody else
+
+While `MORNING_EMAIL_ONLY_TO` holds an address, the morning email can go
+to one person only: the agent who signs in to SunnyDay with exactly that
+address, in their own workspace. Everyone else gets nothing, and their
+Settings screen says the morning email is not switched on yet. If the
+address is nobody's sign-in address, nobody gets anything.
+
+1. Sign in once at `https://app.sunnydaycrm.com` with your own address,
+   so you have a workspace of your own. Open **Settings**, and under
+   **Morning email** choose a **Time** a few minutes ahead (on the
+   quarter hour). Tap **Save morning email**.
+2. In Render, on **sunnyday-worker**, **Environment**: set
+   `MORNING_EMAIL_ONLY_TO` to that same address. Save.
+3. Only then set `MORNING_EMAIL` to `on`. Save. The worker restarts.
+   Its log says: "Testing: the morning email is limited to one sign-in
+   address".
+4. At your time, one email arrives from SunnyDay. Check it.
+5. To send to everyone later: empty `MORNING_EMAIL_ONLY_TO`. That is
+   your decision, by hand, and nothing else switches it.
+
+The order matters: the limit first, then the switch.
 
 ## Not confirmed from Amazon's pages
 

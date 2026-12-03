@@ -423,6 +423,11 @@ describe('notes and the morning email, as the worker meets them', () => {
     expect((await morningView(db, e)).lastFailed).toBe(false)
   })
 
+  it('the worker hands MORNING_EMAIL_ONLY_TO on, so while testing one sign-in address alone is sent to', () => {
+    expect(morningDeps({ ...deps, settings: { ...sesOn, MORNING_EMAIL_ONLY_TO: 'eric@example.com' } }).onlyTo).toBe('eric@example.com')
+    expect(morningDeps({ ...deps, settings: sesOn }).onlyTo ?? '').toBe('')
+  })
+
   it('the sender is made only when all four Amazon settings are there, SunnyDay’s own configuration set among them', () => {
     const index = readFileSync(fileURLToPath(new globalThis.URL('../src/index.ts', import.meta.url)), 'utf8')
     expect(index).toContain('settings.SES_REGION && settings.SES_CONFIGURATION_SET && settings.SES_ACCESS_KEY_ID && settings.SES_SECRET_ACCESS_KEY ? sesSender(settings) : null')
