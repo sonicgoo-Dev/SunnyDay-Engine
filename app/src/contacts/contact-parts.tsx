@@ -72,7 +72,7 @@ const NOTE_DATES: Record<string, { name: string; key: keyof Page['dates'] }> = {
   anniversary: { name: 'Wedding anniversary', key: 'weddingAnniversary' },
   home_purchase: { name: 'Home purchase date', key: 'homePurchaseDate' },
 }
-function stillThere(page: Page, kind: string, value: string): boolean {
+export function stillThere(page: Page, kind: string, value: string): boolean {
   const holds = (text: string | null | undefined) => (text ?? '').includes(value)
   if (kind in NOTE_DATES) return page.dates[NOTE_DATES[kind]!.key] === value
   if (kind === 'personal') return holds(page.personalNotes)

@@ -470,6 +470,30 @@ describe('SENDING IT', () => {
     await inWorkspace(db, quiet, (tx) => tx.delete(morningSent))
   })
 
+  it('of two runs for one day only one sends: the day is taken under the lock, before the list is read', async () => {
+    sent.length = 0
+    const both = await Promise.all([sendMorningEmail(deps(), quiet, '2026-12-02', NOW), sendMorningEmail(deps(), quiet, '2026-12-02', NOW)])
+    expect(both.sort()).toEqual(['already', 'sent'])
+    expect(sent).toHaveLength(1)
+    await inWorkspace(db, quiet, (tx) => tx.delete(morningSent))
+  })
+
+  it('a day the sender refused is handed back and is not lost: the round queues it again if its job is gone, and a late refusal shows as a failure', async () => {
+    const refusing = deps({ sender: async () => { throw new Error('refused') } })
+    await expect(sendMorningEmail(refusing, quiet, '2026-12-02', NOW)).rejects.toThrow('refused')
+    expect((await inWorkspace(db, quiet, (tx) => tx.select().from(morningSent)))[0]!.outcome).toBe('sending')
+    // Its job is gone (it was abandoned): the next round, still inside the three hours, queues the day again.
+    await db.delete(job).where(eq(job.kind, MORNING_EMAIL))
+    await morningRounds(deps(), new Date(NOW.getTime() + 10 * 60_000))
+    expect((await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => j.workspaceId === quiet).map((j) => j.payload.day)).toEqual(['2026-12-02'])
+    // Still refused when the three hours are up: that is a failure she is told about, not a quiet skip.
+    expect(await sendMorningEmail(deps(), quiet, '2026-12-02', new Date(NOW.getTime() + 5 * HOUR))).toBe('too_late')
+    expect((await inWorkspace(db, quiet, (tx) => tx.select().from(morningSent)))[0]!.outcome).toBe('failed')
+    expect((await morningView(db, quiet)).lastFailed).toBe(true)
+    await db.delete(job).where(eq(job.kind, MORNING_EMAIL))
+    await inWorkspace(db, quiet, (tx) => tx.delete(morningSent))
+  })
+
   it('A QUIET MORNING STILL SENDS "Nothing needs you today."', async () => {
     sent.length = 0
     expect(await sendMorningEmail(deps(), quiet, '2026-12-02', NOW)).toBe('sent')

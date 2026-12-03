@@ -213,6 +213,13 @@ describe('what the reviewer found on the screens (Dec 2, 2026)', () => {
     expect(await notes.newPersonName(agent.me, f.id)).toBeNull()
   })
 
+  it('stillThere: a line stays while its detail is on the page and goes when she edits it away, for every kind', async () => {
+    const { stillThere } = await import('@/contacts/contact-parts')
+    const page = { personalNotes: 'Likes fly fishing', dates: { birthday: '1980-03-03', weddingAnniversary: null, homePurchaseDate: null }, reach: { bestTimes: 'after six' }, buyerWants: { mustHaves: 'a shop' }, sellerWants: { whatMatters: null }, household: { family: [{ name: 'Miles' }] } } as never
+    for (const [kind, value] of [['personal', 'Likes fly fishing'], ['birthday', '1980-03-03'], ['reach', 'after six'], ['buying', 'a shop'], ['family', 'Miles']] as const) expect(stillThere(page, kind, value), kind).toBe(true)
+    for (const [kind, value] of [['personal', 'Likes golf'], ['birthday', '1981-03-03'], ['anniversary', '2001-06-05'], ['reach', 'mornings'], ['selling', 'a quick sale'], ['family', 'Biscuit'], ['story', 'Likes fly fishing']] as const) expect(stillThere(page, kind, value), kind).toBe(false)
+  })
+
   it('a "from your note on" line shows only while that detail is still on the page, and once however many notes said it', () => {
     const parts = src('contacts/contact-parts.tsx')
     expect(parts).toContain('s.fromNote && kinds.includes(s.kind) && stillThere(page, s.kind, s.value)')

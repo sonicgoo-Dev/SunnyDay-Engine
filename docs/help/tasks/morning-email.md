@@ -105,6 +105,9 @@ when the limit is reached.
 - **It says the last morning email could not be delivered.** SunnyDay
   tries again the next morning you chose. If it keeps happening, tap
   **Help** and send your question to support.
+- **It came late, or one day was missed.** If SunnyDay cannot send it at
+  your time, it keeps trying for up to three hours. After that, the day
+  is skipped. A morning email in the afternoon would not help you.
 - **It came at the wrong hour.** Check **Your time zone**.
 - **You cannot change anything.** Only the agent who owns the workspace
   can change the morning email.

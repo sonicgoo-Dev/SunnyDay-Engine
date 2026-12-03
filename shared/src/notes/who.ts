@@ -5,8 +5,9 @@
 // This is the one notes file that reads the private nickname (Eric, Dec 2,
 // 2026): she will often say it. Where her note uses a nickname, the copy
 // of the note handed to the Sorter has the person's full name in its
-// place, so the nickname itself is never sent to the AI and never comes
-// back in a fact that could be saved to a page.
+// place. Where code cannot tell whether a word is her nickname for someone
+// or an everyday word, the note is not shown to the Sorter at all. So the
+// nickname itself is never sent to the AI.
 import { eq } from 'drizzle-orm'
 import { contact, familyMember, nickname } from '../db/schema/index.js'
 import type { InWorkspace } from '../db/workspace.js'
@@ -27,7 +28,7 @@ function says(noteWords: Set<string>, name: string | null | undefined): boolean 
  * as the Sorter may see it. `aboutContactId` is the person whose page she
  * was on when she tapped Note: offered first, as a first guess.
  */
-export async function whoIsIn(tx: InWorkspace, noteText: string, aboutContactId: string | null): Promise<{ people: NotePerson[]; text: string; /** The one person the note plainly names (or whose page she was on), when there is exactly one. For a note placed by hand. */ clear: string | null }> {
+export async function whoIsIn(tx: InWorkspace, noteText: string, aboutContactId: string | null): Promise<{ people: NotePerson[]; text: string; /** True when the note may still hold a private name (written all in small letters): it is not shown to the AI. */ keepFromAi: boolean; /** The one person the note plainly names (or whose page she was on), when there is exactly one. For a note placed by hand. */ clear: string | null }> {
   const all = await tx
     .select({ id: contact.id, fullName: contact.fullName, goesBy: contact.goesBy, business: contact.business, householdId: contact.householdId, putAwayAt: contact.putAwayAt, nickname: nickname.nickname })
     .from(contact)
@@ -35,19 +36,31 @@ export async function whoIsIn(tx: InWorkspace, noteText: string, aboutContactId:
   const family = await tx.select({ householdId: familyMember.householdId, name: familyMember.name }).from(familyMember)
 
   // Her private name for someone, where the note uses it, becomes their full name in the Sorter's copy.
-  // Everyone's is looked for, people who are put away included, longest first ("Grumpy Bob" before "Bob").
-  // A private name of several words is found however it is capitalised. One of a single word ("Red") is found
-  // only with its capital letter, as a name is written, so "a red door" stays a red door.
-  let text = noteText
+  // Everyone's is looked for, people who are put away included, in ONE pass over her own words, longest
+  // first ("Big Al" before "Al"), so a name just put in is never read again as someone else's private name.
+  // A private name of several words is found however it is written. One of a single word ("Red") is a name
+  // only when written with a capital ("Red", "RED"); all in small letters it may be an everyday word
+  // ("a red door"), which code cannot tell apart. Then the note is not shown to the Sorter at all
+  // (`keepFromAi`): she places it by hand, and her private name never leaves her workspace.
+  const named = all
+    .filter((x) => (x.nickname?.trim().length ?? 0) >= 2)
+    .map((c) => ({ c, nick: c.nickname!.trim().replace(/\s+/g, ' ') }))
+    .sort((x, y) => y.nick.length - x.nick.length)
   const byNickname = new Set<string>()
-  for (const c of all.filter((x) => (x.nickname?.trim().length ?? 0) >= 2).sort((x, y) => y.nickname!.trim().length - x.nickname!.trim().length)) {
-    const nick = c.nickname!.trim()
-    const oneWord = !/\s/.test(nick)
-    const asWritten = oneWord ? escape(nick[0]!.toUpperCase() + nick.slice(1)) : escape(nick)
-    const found = new RegExp(`(?<![\\p{L}\\p{N}])${asWritten}(?![\\p{L}\\p{N}])`, oneWord ? 'gu' : 'giu')
-    if (!found.test(text)) continue
-    text = text.replace(found, c.fullName)
-    byNickname.add(c.id)
+  let keepFromAi = false
+  let text = noteText
+  if (named.length > 0) {
+    const anyOf = new RegExp(`(?<![\\p{L}\\p{N}])(?:${named.map((x) => escape(x.nick).replace(/ /g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu')
+    text = noteText.replace(anyOf, (said: string) => {
+      const who = named.find((x) => x.nick.toLowerCase() === said.replace(/\s+/g, ' ').toLowerCase())
+      if (!who) return said
+      if (!who.nick.includes(' ') && said === said.toLowerCase() && said !== said.toUpperCase()) {
+        keepFromAi = true
+        return said
+      }
+      byNickname.add(who.c.id)
+      return who.c.fullName
+    })
   }
   // Only people who are not put away are offered to the Sorter.
   const everyone = all.filter((c) => c.putAwayAt === null)
@@ -80,5 +93,5 @@ export async function whoIsIn(tx: InWorkspace, noteText: string, aboutContactId:
   // Plainly named: the page she was on, her private name for them, or their whole name. Only when one person stands out.
   const plainly = scored.filter((x) => x.score >= 40)
   const clear = scored[0] && scored[0].score >= 40 && (plainly.length === 1 || scored[0].score >= 100) ? scored[0].c.id : null
-  return { people, text, clear }
+  return { people, text, clear, keepFromAi }
 }

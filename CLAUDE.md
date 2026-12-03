@@ -389,16 +389,22 @@ State the server keeps (database pool, ready flag) hangs off one
 - **The Note Sorter only proposes.** `holdToTheNote` keeps a fact only
   if every word with a meaning of its own is in her note, its person is
   one it was shown, and any number, date, address or name is in the
-  note. One fact failing throws the whole answer away: she places the
-  note by hand, never a guess. Its job text is `NOTE_SORTER_BRIEF` in
+  note (a date only when written together in one place; a phone or an
+  email whole; a "not" she said never dropped; no "had" for "has"). One
+  fact failing throws the whole answer away: she places the note by
+  hand, never a guess. It is strict on purpose: a right answer worded
+  too freely is thrown away too. Its job text is `NOTE_SORTER_BRIEF` in
   `shared/src/ai/claude.ts`; `agents/note-sorter/job.md` holds the same
   words and a test keeps them the same.
 - **What the Sorter is shown**: her note, the day, the names of people
   the note seems to mention (found by code, numbered), and the list of
   parts. No mail, nothing else from a page, no ids.
 - **The nickname** (Eric, Dec 2, 2026): `who.ts` may match by it. Where
-  her note uses one, the Sorter's copy has the full name in its place,
-  so the nickname is not sent to the AI and cannot come back in a fact.
+  her note uses one, the Sorter's copy has the full name in its place
+  (one pass, longest first). A one-word nickname written all in small
+  letters could be an everyday word ("a red door"); code cannot tell,
+  so that note is not shown to the AI at all (`keepFromAi`) and she
+  places it by hand. So the nickname is never sent to the AI.
 - **A helper can add a note. Only the agent** says Yes, No or Change,
   taps Done, or changes the morning email. Checked on the server.
 - **`NOTE_SORTER=on`** (worker, by hand) lets the Sorter run. Off, with
@@ -421,8 +427,11 @@ State the server keeps (database pool, ready flag) hangs off one
   body holds Today's list as names, the kind of lead and days: full
   names, never a nickname, never the words of a message or a note, and
   not the line on what a lead wants (that can be their own words). The
-  day is marked sent before the email is handed over, so a day goes
-  once at most, even if the worker stops half-way.
+  day is taken under a lock and marked sent before the email is handed
+  over, so of two runs one sends, and a worker that stops half-way
+  never sends twice. If the sender refuses, the day is handed back and
+  tried again. Known and accepted: if Amazon takes the email but its
+  answer is lost, the retry can send that day a second time.
 - **When it goes**: once a minute the worker asks, per workspace, what
   her own clock says now (`localNow`, `morningDue`). Never worked out
   ahead, so the clock changes need no special care. One row per

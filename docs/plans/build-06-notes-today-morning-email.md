@@ -221,8 +221,10 @@ email's time, days, switch and her time zone are rows in `ws.setting`.
 - [x] 17. Self-check: all tests, typecheck, build; every new screen at
   phone width, light and dark, with made-up data. The phone's top bar
   now holds Note, Add and Menu: checked at the narrowest width.
-- [ ] 18. Fresh reviewer; fix what is found.
-- [ ] 19. Bring main in again; re-run every test.
+- [x] 18. Fresh reviewer; fix what is found. (Two reviews, Dec 2, 2026: the
+  whole branch, then the fixes alone. Every finding fixed with a test, or
+  named to Eric as left on purpose.)
+- [x] 19. Bring main in again; re-run every test.
 - [ ] 20. Show Eric. With his go-ahead and a few cents: `notes:try`,
   `guide:try`, and one real morning email to his own address.
 - [ ] 21. After the first real email passes: tighten the DMARC record

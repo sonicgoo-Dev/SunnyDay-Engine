@@ -6,7 +6,7 @@
 // No mailbox is read or changed. The region, the keys and the sender's
 // address come from the host's settings alone (rules 7 and 10).
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
-import { and, eq, gte } from 'drizzle-orm'
+import { and, eq, gte, ne } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { morningSent, setting, workspace } from '../db/schema/index.js'
 import { inWorkspace } from '../db/workspace.js'
@@ -73,8 +73,9 @@ export async function morningRounds(deps: MorningDeps, now = new Date()): Promis
       if (was?.value !== (ready(deps) ? 'yes' : 'no')) await putSetting(tx, w.id, READY, ready(deps) ? 'yes' : 'no')
       if (!ready(deps)) return null
       const zone = await timeZoneOf(tx, w.id)
-      // Any day near today that already has its email, whatever became of it.
-      const sent = await tx.select({ day: morningSent.day }).from(morningSent).where(gte(morningSent.day, localNow(zone, new Date(now.getTime() - 2 * 24 * 60 * 60_000)).day))
+      // Any day near today that is settled: sent, skipped or given up on. A day handed back after the sender
+      // refused ("sending") is not settled, so if its job was lost it is queued again; a job already waiting is never doubled.
+      const sent = await tx.select({ day: morningSent.day }).from(morningSent).where(and(ne(morningSent.outcome, 'sending'), gte(morningSent.day, localNow(zone, new Date(now.getTime() - 2 * 24 * 60 * 60_000)).day)))
       return morningDue(await morningChoice(tx, w.id), zone, now, sent.map((s) => s.day))
     })
     if (!day) continue
@@ -102,28 +103,32 @@ export async function sendMorningEmail(deps: MorningDeps, workspaceId: string, d
     // Switched off, or the day unticked, since the job was queued: nothing is sent.
     const weekday = new Date(`${day}T12:00:00Z`).getUTCDay()
     if (!choice.on || !choice.days[weekday]) return 'off' as const
-    await tx.insert(morningSent).values({ workspaceId, day }).onConflictDoNothing()
-    const [row] = await tx.select().from(morningSent).where(and(eq(morningSent.workspaceId, workspaceId), eq(morningSent.day, day))).for('update')
-    if (row?.outcome === 'sent' || row?.outcome === 'skipped') return 'already' as const
+    const fresh = (await tx.insert(morningSent).values({ workspaceId, day }).onConflictDoNothing().returning({ day: morningSent.day })).length > 0
+    const [row] = await tx.select().from(morningSent).where(mine).for('update')
+    // "sending" means free to try: new, or handed back after the sender refused. Anything else is settled, or another run has it.
+    if (row?.outcome !== 'sending') return 'already' as const
     // The job waited too long (the worker was down): a morning email in the afternoon helps nobody. The day is skipped.
+    // If it is late because the sender kept refusing, that is a failure, and Settings says so.
     const here = localNow(zone, now)
     const [h, min] = choice.time.split(':').map(Number) as [number, number]
     if (here.day !== day || here.minutes >= h * 60 + min + LATE_MINUTES) {
-      await tx.update(morningSent).set({ outcome: 'skipped', at: new Date() }).where(mine)
+      await tx.update(morningSent).set({ outcome: fresh ? 'skipped' : 'failed', at: new Date() }).where(mine)
       return 'too_late' as const
     }
+    // The day is taken HERE, under the lock, before anything is read or handed over: of two runs for one day, only
+    // one gets past this line. And if the worker stops after it, the day is never sent a second time.
+    await tx.update(morningSent).set({ outcome: 'sent', at: new Date() }).where(mine)
     return { zone }
   })
   if (start === 'off' || start === 'already' || start === 'too_late') return start
-  const list = await todayList(deps.db, workspaceId, now)
-  const letter = morningLetter(list, { appUrl: deps.appUrl, timeZone: start.zone })
-  // The day is marked as sent BEFORE the email is handed over, and unmarked only if the sender says no.
-  // So if the worker stops in the middle, the day is never sent a second time: one email at most, always.
-  await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ outcome: 'sent', quiet: nothingToday(list), at: new Date() }).where(mine))
   try {
+    const list = await todayList(deps.db, workspaceId, now)
+    const letter = morningLetter(list, { appUrl: deps.appUrl, timeZone: start.zone })
+    await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ quiet: nothingToday(list) }).where(mine))
     await deps.sender!({ from: deps.from, to, ...letter, settingsUrl: `${deps.appUrl}/settings` })
   } catch (err) {
-    await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ outcome: 'sending' }).where(mine))
+    // The sender said no (or the list could not be read): the day is handed back, to be tried again.
+    await inWorkspace(deps.db, workspaceId, (tx) => tx.update(morningSent).set({ outcome: 'sending' }).where(and(mine, eq(morningSent.outcome, 'sent'))))
     throw err
   }
   return 'sent'

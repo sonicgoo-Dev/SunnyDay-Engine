@@ -74,6 +74,11 @@ export async function sortNote(deps: NoteDeps, workspaceId: string, noteId: stri
   if (why) return pause(why)
 
   const { people, text } = start.who
+  // The note may hold her private name for someone, in a way code cannot be sure of: it is not shown to the AI. She places it by hand.
+  if (start.who.keepFromAi) {
+    const [whole] = holdToTheNote([], text, [])
+    return (await putFacts(db, workspaceId, noteId, [{ ...whole!, person: people.find((p) => p.contactId === start.who.clear)?.n ?? null }], people)) ? 'sorted' : 'gone'
+  }
   let out: SortOutput
   try {
     out = await withAiBudget(db, workspaceId, NOTE_SORTER, () =>
