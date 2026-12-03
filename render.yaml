@@ -83,7 +83,7 @@ services:
       # Build 6: "on" lets the morning email go out. Typed in by hand, on Eric's go-ahead.
       - key: MORNING_EMAIL
         sync: false
-      # Build 6: while testing, the one sign-in address the morning email may go to. Typed in by hand; emptied only on Eric's go-ahead.
+      # Build 6: who the morning email may go to: one sign-in address (testing), or the word everyone. Empty = nobody. Typed in by hand; "everyone" only on Eric's go-ahead.
       - key: MORNING_EMAIL_ONLY_TO
         sync: false
       # Build 6: the sender of system mail (Amazon SES): SunnyDay's own region, configuration set and key.

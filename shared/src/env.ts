@@ -69,10 +69,16 @@ const workerSchema = schema.pick({ DATABASE_URL: true, SENTRY_DSN: true, CONNECT
   NOTE_SORTER: z.enum(['', 'on']).default(''),
   // The morning email (Build 6): "on" lets it go out. Empty = off. Set by hand, on Eric's go-ahead.
   MORNING_EMAIL: z.enum(['', 'on']).default(''),
-  // While testing: the ONE sign-in address the morning email may go to. Every other workspace is treated as not switched on.
-  // It only ever narrows: the email still goes to an agent's own sign-in address, and to nobody if this matches no agent.
-  // Empty = no limit. Eric empties it, by hand, only when the morning email is to go to everyone.
-  MORNING_EMAIL_ONLY_TO: z.string().default('').refine((v) => v === '' || /^[^<>\s@,;]+@[^<>\s@,;]+$/.test(v), 'must be one email address, or empty'),
+  // WHO the morning email may go to. It must be said in so many words, or nothing is sent:
+  //   one sign-in address = only the agent who signs in with it (for testing; everyone else is treated as not switched on);
+  //   the word "everyone" = every agent, each at her own sign-in address;
+  //   empty               = nobody. So a forgotten or misspelt setting can never mean "everyone".
+  // It only ever narrows: mail still goes to an agent's own sign-in address, and to nobody if the address matches no agent.
+  MORNING_EMAIL_ONLY_TO: z
+    .string()
+    .default('')
+    .transform((v) => v.trim().toLowerCase())
+    .refine((v) => v === '' || v === 'everyone' || /^[^<>\s@,;]+@[^<>\s@,;]+$/.test(v), 'must be one email address, the word everyone, or empty'),
   // The sender of system mail: Amazon SES. The region is read only from here; none is written into the code.
   // Empty = no sender: nothing is sent, and Settings says the morning email is not switched on yet.
   SES_REGION: z.string().default('').refine((v) => v === '' || /^[a-z]{2}(-[a-z]+)+-\d$/.test(v), 'must be an Amazon region, such as us-west-2'),

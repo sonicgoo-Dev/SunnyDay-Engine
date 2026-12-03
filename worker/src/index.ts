@@ -3,7 +3,7 @@
 // (Build 2), List Builder's reading, sorting and AI look (Build 4), and lead capture's looks and website forms (Build 5). Exactly one worker runs; the job list is
 // built so a second would be safe, but there is no need for one.
 import * as Sentry from '@sentry/node'
-import { assertWallHolds, claudeSorter, claudeSpotter, claudeThinker, morningRounds, openDb, readWorkerSettings, scrubReport, sesSender } from '@sunnyday/shared'
+import { assertWallHolds, claudeSorter, claudeSpotter, claudeThinker, morningRounds, openDb, readWorkerSettings, scrubReport, sesSender, whoMorningGoesTo } from '@sunnyday/shared'
 import { keepHouse, morningDeps, workDueJobs, type WorkerDeps } from './run.js'
 
 const PAUSE_MS = 5_000
@@ -25,8 +25,8 @@ async function main() {
   const sender = settings.SES_REGION && settings.SES_CONFIGURATION_SET && settings.SES_ACCESS_KEY_ID && settings.SES_SECRET_ACCESS_KEY ? sesSender(settings) : null
   const deps: WorkerDeps = { db, settings, fetch, thinker, spotter, sorter, sender, log: (line) => console.log(line) }
   console.log(settings.NOTE_SORTER === 'on' ? '[worker] The Note Sorter is switched on.' : '[worker] The Note Sorter is switched off (NOTE_SORTER is not "on"). Notes are saved and wait.')
-  if (settings.MORNING_EMAIL_ONLY_TO) console.log('[worker] Testing: the morning email is limited to one sign-in address (MORNING_EMAIL_ONLY_TO). Nobody else is sent one.')
-  console.log(settings.MORNING_EMAIL === 'on' && sender && settings.MORNING_EMAIL_FROM && settings.APP_URL ? '[worker] The morning email is switched on.' : '[worker] The morning email is switched off (MORNING_EMAIL is not "on", or the sender is not set up). Nothing is sent.')
+  // Said once at start-up, in plain words, so who the morning email can reach is never a guess. It names no address.
+  console.log(`[worker] ${await whoMorningGoesTo(morningDeps(deps)).catch(() => 'The morning email: its settings could not be checked just now.')}`)
   console.log(settings.LEAD_CAPTURE === 'on' ? '[worker] Lead capture from mail is switched on.' : '[worker] Lead capture from mail is switched off (LEAD_CAPTURE is not "on"). Website forms are still taken in.')
   if (!thinker) console.warn('[worker] ANTHROPIC_API_KEY is not set: List Builder reads and sorts mail, but its AI is not switched on, and the Lead Spotter waits.')
   if (!settings.CONNECTION_KEY) console.warn('[worker] CONNECTION_KEY is not set: the worker runs, but no mailbox can be read.')

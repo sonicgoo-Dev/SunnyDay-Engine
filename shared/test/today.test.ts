@@ -19,7 +19,7 @@ import { inWorkspace } from '../src/db/workspace.js'
 import { captureLead } from '../src/leads/capture.js'
 import { saveGmailConnection } from '../src/mail/mailboxes.js'
 import { letterParts, morningLetter } from '../src/morning/letter.js'
-import { MORNING_EMAIL, morningGaveUp, morningRounds, sendMorningEmail, type MailOut, type MorningDeps } from '../src/morning/send.js'
+import { MORNING_EMAIL, morningGaveUp, morningRounds, sendMorningEmail, whoMorningGoesTo, type MailOut, type MorningDeps } from '../src/morning/send.js'
 import { agentAddress, morningView, saveMorning } from '../src/morning/settings.js'
 import { saveNote } from '../src/notes/store.js'
 import { todayList, wroteDone } from '../src/today/list.js'
@@ -312,6 +312,7 @@ const sent: MailOut[] = []
 let refuse = false
 const deps = (over: Partial<MorningDeps> = {}): MorningDeps => ({
   db,
+  onlyTo: 'everyone',
   sender: async (mail) => {
     if (refuse) throw new Error('MessageRejected')
     sent.push(mail)
@@ -496,6 +497,20 @@ describe('SENDING IT', () => {
     for (const w of [a, quiet]) expect(await sendMorningEmail(stranger, w, '2026-12-02', NOW)).toBe('off')
     expect(sent).toHaveLength(0)
     expect(readFileSync(fileURLToPath(new URL('../src/morning/send.ts', import.meta.url)), 'utf8')).not.toMatch(/to: deps\.onlyTo|ToAddresses: \[[^\]]*onlyTo/)
+    // EMPTY MEANS NOBODY, never everyone: a forgotten or misspelt setting sends nothing at all.
+    const forgotten = deps({ onlyTo: '' })
+    await morningRounds(forgotten, NOW)
+    expect((await db.select().from(job).where(eq(job.kind, MORNING_EMAIL))).filter((j) => [a, quiet].includes(j.workspaceId))).toEqual([])
+    for (const w of [a, quiet]) expect(await sendMorningEmail(forgotten, w, '2026-12-06', NOW)).toBe('off')
+    expect(sent).toHaveLength(0)
+    expect((await morningView(db, quiet)).ready).toBe(false)
+    // What the worker says at start-up, for each case. It never prints the address.
+    expect(await whoMorningGoesTo(forgotten)).toMatch(/goes to NOBODY: MORNING_EMAIL_ONLY_TO is empty/)
+    expect(await whoMorningGoesTo(stranger)).toMatch(/NO agent here, so nobody is sent anything/)
+    expect(await whoMorningGoesTo(only)).toMatch(/^TESTING: .* that address is an agent here\. Nobody else is sent one\.$/)
+    expect(await whoMorningGoesTo(only)).not.toMatch(/@/)
+    expect(await whoMorningGoesTo(deps())).toMatch(/switched on for EVERYONE/)
+    expect(await whoMorningGoesTo(deps({ on: false }))).toMatch(/switched off/)
     // Put back as it was for the tests that follow.
     await morningRounds(deps(), NOW)
     await db.delete(job).where(eq(job.kind, MORNING_EMAIL))

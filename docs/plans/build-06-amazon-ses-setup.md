@@ -225,32 +225,51 @@ can wait for the "show Eric" step.
 | `SES_SECRET_ACCESS_KEY` | the Secret access key from step 4 |
 | `MORNING_EMAIL_FROM` | `SunnyDay <today@sunnydaycrm.com>` |
 | `APP_URL` | `https://app.sunnydaycrm.com` |
-| `MORNING_EMAIL_ONLY_TO` | your own sign-in address. Set this BEFORE `MORNING_EMAIL` |
+| `MORNING_EMAIL_ONLY_TO` | your own sign-in address (step 6). Empty means nobody is sent anything |
 | `MORNING_EMAIL` | leave empty; `on` only on your go-ahead |
 | `NOTE_SORTER` | leave empty; `on` only on your go-ahead, after the made-up notes |
 
 ## Step 6: one real email to you, and to nobody else
 
-While `MORNING_EMAIL_ONLY_TO` holds an address, the morning email can go
-to one person only: the agent who signs in to SunnyDay with exactly that
-address, in their own workspace. Everyone else gets nothing, and their
-Settings screen says the morning email is not switched on yet. If the
-address is nobody's sign-in address, nobody gets anything.
+`MORNING_EMAIL_ONLY_TO` says who the morning email may go to. It has to
+be said in so many words:
+
+- **your own sign-in address**: only you. Everyone else gets nothing, and
+  their Settings screen says the morning email is not switched on yet.
+- **the word `everyone`**: every agent, each at her own sign-in address.
+- **empty** (or misspelt, or put on the wrong service): **nobody**.
+  Nothing is sent. So a mistake here can never send to everyone.
+
+Do this in the morning, between 7:00 AM and about 9:00 AM your time, so
+your email is still "this morning's" when the worker restarts.
 
 1. Sign in once at `https://app.sunnydaycrm.com` with your own address,
-   so you have a workspace of your own. Open **Settings**, and under
-   **Morning email** choose a **Time** a few minutes ahead (on the
-   quarter hour). Tap **Save morning email**.
-2. In Render, on **sunnyday-worker**, **Environment**: set
-   `MORNING_EMAIL_ONLY_TO` to that same address. Save.
-3. Only then set `MORNING_EMAIL` to `on`. Save. The worker restarts.
-   Its log says: "Testing: the morning email is limited to one sign-in
-   address".
-4. At your time, one email arrives from SunnyDay. Check it.
-5. To send to everyone later: empty `MORNING_EMAIL_ONLY_TO`. That is
-   your decision, by hand, and nothing else switches it.
+   so you have a workspace of your own. You can leave the **Time** at
+   7:00 AM.
+2. In Render, workspace **SunnyDay**, service **sunnyday-worker** (not
+   sunnyday-app), **Environment**: set `MORNING_EMAIL_ONLY_TO` to that
+   same address. Save, and wait for the worker to restart (a few
+   minutes).
+3. Open the worker's **Logs**. Look for the line that starts
+   `[worker] The morning email is switched off`. That is right for now.
+4. Set `MORNING_EMAIL` to `on`. Save, and wait for the restart.
+5. In **Logs**, look for exactly this:
+   `[worker] TESTING: the morning email is limited to one sign-in
+   address (MORNING_EMAIL_ONLY_TO), and that address is an agent here.
+   Nobody else is sent one.`
+   If it says `NO agent here`, the address is misspelt or you have not
+   signed in yet: nobody is sent anything; fix it and save again. If it
+   says `goes to NOBODY`, the setting is empty or on the wrong service.
+6. Within a few minutes of that restart, one email arrives from
+   SunnyDay at your address. (It does not wait for the next morning,
+   because it is still within three hours of 7:00 AM.) Check it.
+7. Tell me what you saw. `MORNING_EMAIL_ONLY_TO` stays as your address
+   until you decide otherwise.
 
-The order matters: the limit first, then the switch.
+**Sending to everyone, later, on your decision only:** change
+`MORNING_EMAIL_ONLY_TO` to the word `everyone`. Do it in the afternoon
+or evening. If you do it between 7:00 and 10:00 AM, everyone whose time
+has passed that morning is sent theirs at once, late.
 
 ## Not confirmed from Amazon's pages
 

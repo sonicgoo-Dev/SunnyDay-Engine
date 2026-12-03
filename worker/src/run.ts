@@ -86,7 +86,7 @@ export type WorkerDeps = {
 /** The Note Sorter runs only when switched on in the host's settings (NOTE_SORTER=on). */
 const noteDeps = (deps: WorkerDeps): NoteDeps => ({ db: deps.db, sorter: deps.sorter ?? null, on: deps.settings.NOTE_SORTER === 'on' })
 /** The morning email goes out only when switched on in the host's settings (MORNING_EMAIL=on) and the sender is set up. */
-export const morningDeps = (deps: WorkerDeps): MorningDeps => ({ db: deps.db, sender: deps.sender ?? null, on: deps.settings.MORNING_EMAIL === 'on', onlyTo: deps.settings.MORNING_EMAIL_ONLY_TO, from: deps.settings.MORNING_EMAIL_FROM, appUrl: deps.settings.APP_URL })
+export const morningDeps = (deps: WorkerDeps): MorningDeps => ({ db: deps.db, sender: deps.sender ?? null, on: deps.settings.MORNING_EMAIL === 'on', onlyTo: deps.settings.MORNING_EMAIL_ONLY_TO ?? '', from: deps.settings.MORNING_EMAIL_FROM, appUrl: deps.settings.APP_URL })
 
 const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000)
 

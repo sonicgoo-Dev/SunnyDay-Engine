@@ -10,7 +10,7 @@
 //   npm run notes:try                        the set
 //   npm run notes:try -- "A note of my own"  one made-up note, with nobody from any contacts shown
 import { claudeSorter } from '../ai/claude.js'
-import { NOTE_PARTS, holdToTheNote, notePartLabel } from '../notes/rules.js'
+import { MAX_FACTS, NOTE_PARTS, holdToTheNote, notePartLabel } from '../notes/rules.js'
 import { NOTE_TRY_SET, factThrownAway, noteLooksWrong, type NoteTry } from '../notes/try-set.js'
 
 const key = process.env.ANTHROPIC_API_KEY
@@ -35,7 +35,7 @@ for (const want of set) {
   total += costDollars
   const held = holdToTheNote(result.facts, want.note, want.people.map((p) => p.n))
   // Each proposed fact, put to the check alone. (One fact failing throws the whole answer away, so she places that note by hand.)
-  const failed = result.facts.filter((f) => factThrownAway(f, want.note, want.people.map((p) => p.n)))
+  const failed = result.facts.slice(0, MAX_FACTS).filter((f) => factThrownAway(f, want.note, want.people.map((p) => p.n)))
   proposed += result.facts.length
   thrownAway += failed.length
   if (failed.length) notesByHand += 1

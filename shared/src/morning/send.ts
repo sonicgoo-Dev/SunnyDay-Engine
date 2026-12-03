@@ -50,19 +50,36 @@ export type MorningDeps = {
   /** MORNING_EMAIL=on in the host's settings. */
   on: boolean
   /**
-   * While testing (MORNING_EMAIL_ONLY_TO): the one sign-in address that may get a morning email. It is never
-   * where an email is sent; it only decides whether a workspace's own agent may be sent hers. Empty = no limit.
+   * MORNING_EMAIL_ONLY_TO: who may be sent a morning email. One sign-in address (only that agent, for testing),
+   * the word "everyone", or empty, which means nobody. It is never where an email is sent; it only decides
+   * whether a workspace's own agent may be sent hers.
    */
-  onlyTo?: string
+  onlyTo: string
   /** "SunnyDay <today@sunnydaycrm.com>" */
   from: string
   appUrl: string
 }
 
 export const MORNING_EMAIL = 'morning.email'
-const ready = (deps: MorningDeps) => deps.on && deps.sender !== null && deps.from !== '' && deps.appUrl !== ''
-/** While testing, only the workspace whose agent signs in with the one named address is sent anything. */
-const mayGo = (deps: MorningDeps, agent: string | null) => !deps.onlyTo?.trim() || (agent !== null && agent.trim().toLowerCase() === deps.onlyTo.trim().toLowerCase())
+export const EVERYONE = 'everyone'
+/** Nothing is sent unless the settings say who to, in so many words: an empty MORNING_EMAIL_ONLY_TO is "nobody". */
+const ready = (deps: MorningDeps) => deps.on && deps.sender !== null && deps.from !== '' && deps.appUrl !== '' && deps.onlyTo.trim() !== ''
+const limited = (deps: MorningDeps) => deps.onlyTo.trim().toLowerCase() !== EVERYONE
+/** May this workspace's agent be sent hers? Everyone, when the settings say "everyone"; otherwise only the one named sign-in address. */
+const mayGo = (deps: MorningDeps, agent: string | null) => deps.onlyTo.trim() !== '' && (!limited(deps) || (agent !== null && agent.trim().toLowerCase() === deps.onlyTo.trim().toLowerCase()))
+
+/** For the worker's start-up line: who the settings let the morning email go to, in plain words. Names no address. */
+export async function whoMorningGoesTo(deps: MorningDeps): Promise<string> {
+  if (!deps.on || deps.sender === null || deps.from === '' || deps.appUrl === '') return 'The morning email is switched off (MORNING_EMAIL is not "on", or the sender is not set up). Nothing is sent.'
+  if (deps.onlyTo.trim() === '') return 'The morning email is switched on but goes to NOBODY: MORNING_EMAIL_ONLY_TO is empty. Give it one sign-in address to test, or the word everyone.'
+  if (!limited(deps)) return 'The morning email is switched on for EVERYONE (MORNING_EMAIL_ONLY_TO is "everyone").'
+  const all = await deps.db.select({ id: workspace.id }).from(workspace)
+  let matches = 0
+  for (const w of all) if (mayGo(deps, await agentAddress(deps.db, w.id))) matches++
+  return matches === 1
+    ? 'TESTING: the morning email is limited to one sign-in address (MORNING_EMAIL_ONLY_TO), and that address is an agent here. Nobody else is sent one.'
+    : `TESTING: the morning email is limited to one sign-in address (MORNING_EMAIL_ONLY_TO), but that address is the sign-in of ${matches === 0 ? 'NO agent here, so nobody is sent anything. Check the spelling, and that they have signed in once' : 'more than one agent'}.`
+}
 
 /**
  * The once-a-minute round: for each workspace, is her morning email due
@@ -75,7 +92,7 @@ export async function morningRounds(deps: MorningDeps, now = new Date()): Promis
   let queued = 0
   for (const w of all) {
     // Ready for this workspace: the sender is set up and, while testing, this is the one workspace that may be sent to.
-    const on = ready(deps) && mayGo(deps, deps.onlyTo?.trim() ? await agentAddress(deps.db, w.id) : null)
+    const on = ready(deps) && mayGo(deps, limited(deps) ? await agentAddress(deps.db, w.id) : null)
     const day = await inWorkspace(deps.db, w.id, async (tx) => {
       // Settings is told whether the sender is ready. Written only when it changes, not every minute.
       const [was] = await tx.select({ value: setting.value }).from(setting).where(and(eq(setting.workspaceId, w.id), eq(setting.name, READY)))

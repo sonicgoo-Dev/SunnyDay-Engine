@@ -346,7 +346,7 @@ describe('notes and the morning email, as the worker meets them', () => {
   }
   const sent: MailOut[] = []
   const sender: MailSender = async (mail) => void sent.push(mail)
-  const sesOn = { ...settings, MORNING_EMAIL: 'on' as const, MORNING_EMAIL_FROM: 'SunnyDay <today@sunnydaycrm.example>', APP_URL: 'https://app.example.com' }
+  const sesOn = { ...settings, MORNING_EMAIL: 'on' as const, MORNING_EMAIL_ONLY_TO: 'everyone', MORNING_EMAIL_FROM: 'SunnyDay <today@sunnydaycrm.example>', APP_URL: 'https://app.example.com' }
 
   beforeAll(async () => {
     await db.delete(job)
@@ -423,9 +423,14 @@ describe('notes and the morning email, as the worker meets them', () => {
     expect((await morningView(db, e)).lastFailed).toBe(false)
   })
 
-  it('the worker hands MORNING_EMAIL_ONLY_TO on, so while testing one sign-in address alone is sent to', () => {
+  it('the worker hands MORNING_EMAIL_ONLY_TO on, so while testing one sign-in address alone is sent to', async () => {
     expect(morningDeps({ ...deps, settings: { ...sesOn, MORNING_EMAIL_ONLY_TO: 'eric@example.com' } }).onlyTo).toBe('eric@example.com')
-    expect(morningDeps({ ...deps, settings: sesOn }).onlyTo ?? '').toBe('')
+    expect(morningDeps({ ...deps, settings: sesOn }).onlyTo).toBe('everyone')
+    // Switched on with nothing said about who: nothing is queued and nothing is sent.
+    const nobody = { ...deps, sender, settings: { ...sesOn, MORNING_EMAIL_ONLY_TO: '' }, now: () => new Date('2026-12-07T15:01:00Z') }
+    const before = sent.length
+    expect(await morningRounds(morningDeps(nobody), new Date('2026-12-07T15:01:00Z'))).toBe(0)
+    expect(sent).toHaveLength(before)
   })
 
   it('the sender is made only when all four Amazon settings are there, SunnyDay’s own configuration set among them', () => {
