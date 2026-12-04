@@ -22,8 +22,8 @@ import { letterParts, morningLetter } from '../src/morning/letter.js'
 import { MORNING_EMAIL, morningGaveUp, morningRounds, sendMorningEmail, whoMorningGoesTo, type MailOut, type MorningDeps } from '../src/morning/send.js'
 import { agentAddress, morningView, saveMorning } from '../src/morning/settings.js'
 import { saveNote } from '../src/notes/store.js'
-import { todayList, wroteDone } from '../src/today/list.js'
-import { DEFAULT_MORNING, NOTHING_TODAY, NO_DAYS, localNow, morningDue, morningInput, morningIsOn, morningSubject, nothingToday, settleMorning, timeLabel, type MorningChoice, type TodayList } from '../src/today/rules.js'
+import { shownNotes, todayList, wroteDone } from '../src/today/list.js'
+import { DEFAULT_MORNING, NOTE_START_LETTERS, NOTHING_TODAY, NO_DAYS, localNow, morningDue, morningInput, morningIsOn, morningSubject, nothingToday, noteStart, settleMorning, timeLabel, type MorningChoice, type TodayList } from '../src/today/rules.js'
 import { learnTimeZone } from '../src/today/zone.js'
 import { openTestDb } from './db.js'
 
@@ -295,6 +295,21 @@ describe('TODAY: only what exists, in order', () => {
     expect(list.wrote.map((w) => w.name)).toEqual(['Ann Parker'])
     expect(list.notes).toHaveLength(1)
     expect(list.cards).toBe(2)
+  })
+
+  it('THE SCREEN GETS THE FIRST WORDS OF EACH WAITING NOTE; THE MORNING EMAIL IS NEVER GIVEN THEM (Eric, Dec 3, 2026)', async () => {
+    const list = await todayList(db, a, new Date(NOW.getTime() + 2 * HOUR))
+    // The one list the email is made from holds, for a note, its id and when it was added. No words.
+    expect(Object.keys(list.notes[0]!).sort()).toEqual(['at', 'id'])
+    const shown = await shownNotes(db, a, list.notes)
+    expect(shown).toEqual([{ ...list.notes[0]!, start: 'Tomcat wants a bigger garage' }])
+    // Even handed the words by mistake, the email prints the day and the time and nothing of the note.
+    const letter = morningLetter({ ...list, notes: shown }, { appUrl: 'https://app.example.com', timeZone: 'America/Los_Angeles' })
+    expect(`${letter.subject}\n${letter.text}\n${letter.html}`).not.toMatch(/tomcat|garage/i)
+    expect(letter.text).toMatch(/\n- Your note from [A-Z][a-z]+day, [A-Z][a-z]{2} \d{1,2} at \d{1,2}:\d\d [AP]M\n/)
+    // Another workspace asking about her note's id is told nothing.
+    expect(await shownNotes(db, b, list.notes)).toEqual([{ ...list.notes[0]!, start: '' }])
+    expect(await shownNotes(db, a, [])).toEqual([])
   })
 
   it('nothing in Today calls the AI, so it works with the monthly limit reached', async () => {
@@ -643,5 +658,62 @@ describe('ONE AGENT’S TODAY LIST AND MORNING EMAIL ARE NEVER VISIBLE TO ANOTHE
     expect((await inWorkspace(db, b, (tx) => tx.select().from(morningSent))).every((r) => r.workspaceId === b)).toBe(true)
     expect((await inWorkspace(db, a, (tx) => tx.select().from(leadAlert))).length).toBeGreaterThan(0)
     expect(await inWorkspace(db, b, (tx) => tx.select().from(leadAlert))).toEqual([])
+  })
+})
+
+describe('the first words of a note, as Today shows them (Eric, Dec 3, 2026)', () => {
+  it('a short note is shown whole', () => {
+    expect(noteStart('Tom Parker wants a shop')).toBe('Tom Parker wants a shop')
+    expect(noteStart('one two three four five six seven eight')).toBe('one two three four five six seven eight')
+  })
+
+  it('a longer one is cut after its eighth word, with … to say there is more', () => {
+    expect(noteStart('Jane Roe called about the house on Cedar Street and wants to see it Friday')).toBe('Jane Roe called about the house on Cedar…')
+  })
+
+  it('it is cut at a word, never inside one, and a comma or full stop is not left hanging before the …', () => {
+    expect(noteStart('Met Ann at the open house on Sunday, she is moving in June')).toBe('Met Ann at the open house on Sunday…')
+    expect(noteStart('Ann. Wants. A. Shop. And. A. Big. Garage. Soon.')).toBe('Ann. Wants. A. Shop. And. A. Big. Garage…')
+  })
+
+  it('new lines and runs of spaces read as one space', () => {
+    expect(noteStart('  Tom\n\nParker   wants\ta shop  ')).toBe('Tom Parker wants a shop')
+  })
+
+  it('eight very long words are cut sooner, still at a word, so a line stays short on a phone', () => {
+    const long = 'Congratulations extraordinarily comprehensive documentation requirements notwithstanding considerable misunderstandings everywhere'
+    const start = noteStart(long)
+    expect(start.length).toBeLessThanOrEqual(NOTE_START_LETTERS + 1)
+    expect(start).toBe('Congratulations extraordinarily comprehensive documentation…')
+  })
+
+  it('one unbroken run of letters, such as a web address, is cut where the line ends', () => {
+    const start = noteStart(`https://example.com/${'a'.repeat(200)} is the listing`)
+    expect(start).toHaveLength(NOTE_START_LETTERS + 1)
+    expect(start.endsWith('…')).toBe(true)
+  })
+
+  it('what the fresh reviewer found (Dec 3, 2026): a picture letter is never cut in half', () => {
+    const faces = noteStart(`a${'😀'.repeat(100)}`)
+    expect(faces.isWellFormed()).toBe(true)
+    expect(faces).toBe(`a${'😀'.repeat(NOTE_START_LETTERS - 1)}…`)
+    expect(noteStart(`${'a'.repeat(59)}🇺🇸🇺🇸 more`)).toBe(`${'a'.repeat(59)}🇺🇸…`)
+  })
+
+  it('what the fresh reviewer found: a note of dots or dashes is not shown as a bare …, and … is never doubled', () => {
+    expect(noteStart('... ... ... ... ... ... ... ... ...')).toBe('... ... ... ... ... ... ... ...…')
+    expect(noteStart('— — — — — — — — nine')).toBe('— — — — — — — —…')
+    expect(noteStart('one two three four five six seven eight… nine')).toBe('one two three four five six seven eight…')
+  })
+
+  it('what the fresh reviewer found: letters nobody can see are not words, so a note of only those says "Your note"', () => {
+    expect(noteStart('​​ ⁠﻿')).toBe('')
+    expect(noteStart('Tom​ Parker')).toBe('Tom Parker')
+  })
+
+  it('a note of no words gives nothing, and the screen says "Your note" in its place', () => {
+    expect(noteStart('   \n ')).toBe('')
+    const screen = readFileSync(fileURLToPath(new URL('../../app/src/today/today-screen.tsx', import.meta.url)), 'utf8')
+    expect(screen).toContain("{n.start || 'Your note'}")
   })
 })

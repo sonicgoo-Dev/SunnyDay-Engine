@@ -152,8 +152,37 @@ export const NOTHING_TODAY = 'Nothing needs you today.'
 
 export type WroteRow = { contactId: string; name: string; /** When they last wrote. */ at: string }
 export type WaitingNote = { id: string; /** When it was added. */ at: string }
+/** A waiting note as Today's screen shows it: with its own first words. The morning email is never given these. */
+export type ShownNote = WaitingNote & { /** The first words of her note; empty when it has none. */ start: string }
 
-/** What needs her, in the order Today shows it. The screen and the morning email are both made from this and nothing else. */
+export const NOTE_START_WORDS = 8
+/** The most letters a note's first words may take, so a line stays short on a phone. */
+export const NOTE_START_LETTERS = 60
+
+/**
+ * The first words of a note, for the line Today shows her: about eight
+ * words, cut at a word, with "…" when the note goes on. Only this much of
+ * a note ever travels to Today's screen.
+ */
+export function noteStart(text: string): string {
+  // Letters nobody can see (a zero-width space, a byte-order mark) are not words.
+  const words = text.replace(/[​⁠﻿]/g, '').trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return ''
+  const kept = words.slice(0, NOTE_START_WORDS)
+  while (kept.length > 1 && kept.join(' ').length > NOTE_START_LETTERS) kept.pop()
+  const line = kept.join(' ')
+  // One unbroken run of letters, such as a web address: cut where the line ends, and never inside a picture letter.
+  if (line.length > NOTE_START_LETTERS) {
+    const letters = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line)].map((p) => p.segment)
+    return `${letters.slice(0, NOTE_START_LETTERS).join('')}…`
+  }
+  if (kept.length === words.length) return line
+  // No comma or full stop left hanging before the "…"; a last word made only of those is left as it is.
+  const tidy = line.replace(/[.,;:!?\-–—…]+$/, '')
+  return `${tidy && !tidy.endsWith(' ') ? tidy : line}…`
+}
+
+/** What needs her, in the order Today shows it. The morning email is made from this and nothing else. The screen is made from this too, and adds only the first words of each waiting note (shownNotes). */
 export type TodayList = {
   /** "New lead" and "Website form from" alerts she has not answered. */
   leads: AlertView[]
@@ -167,7 +196,7 @@ export type TodayList = {
 export const nothingToday = (l: TodayList) => l.leads.length === 0 && l.wrote.length === 0 && l.notes.length === 0 && l.cards === 0
 export const WROTE_DAYS = 7
 
-export type TodayView = TodayList & { timeZone: string; /** Only the agent answers an alert or taps Done. */ canChange: boolean }
+export type TodayView = Omit<TodayList, 'notes'> & { /** The waiting notes, each with its first words: for the screen only. */ notes: ShownNote[]; timeZone: string; /** Only the agent answers an alert or taps Done. */ canChange: boolean }
 export const doneInput = z.object({ contactId: z.string().uuid() })
 
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`

@@ -3,7 +3,7 @@ title: The Today screen
 screen: Today
 kind: screen
 build: 6
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 
 # The Today screen
@@ -27,7 +27,7 @@ Each part shows only when it has something in it.
 
 1. **New leads**. Each new inquiry, and each website form from someone you know, that you have not answered yet.
 2. **Wrote to you**. Clients and leads who emailed you in the last 7 days.
-3. **Notes to file**. Notes still waiting for your **Yes** or **No**.
+3. **Notes to file**. Notes still waiting for your **Yes** or **No**. Each shows the first few words of your note, with the day and time it was added beneath, so you can tell one note from another.
 4. **Build my list**. One line saying how many people are waiting for your **Yes** or **No**.
 
 **Answer a new lead**
@@ -62,7 +62,14 @@ screen working, not a fault.
 ### Is Today the same as my morning email?
 
 Yes. The morning email shows the same list, in the same order, as it
-stood when the email was sent.
+stood when the email was sent. One difference: the email never shows the
+words of your notes, only the day and time of each.
+
+### Does my morning email show the words of my notes?
+
+No. On Today you see the first few words of each note. The morning
+email says only the day and time of each note. The words of your notes
+stay in SunnyDay.
 
 ### Does Today show deadlines, calls to make or birthdays?
 

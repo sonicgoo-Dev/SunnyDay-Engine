@@ -108,6 +108,8 @@ describe('ONE AGENT’S NOTES AND TODAY LIST ARE NEVER VISIBLE TO ANOTHER AGENT'
     const mine = await today.todayView(agent.me)
     expect(mine.wrote.map((w) => w.name)).toEqual(['Tom Parker'])
     expect(mine.notes).toHaveLength(1)
+    // Today shows her the first words of her own note, so she can tell one note from another.
+    expect(mine.notes[0]).toMatchObject({ start: 'Tom Parker wants a shop' })
     expect(await notes.notesPage(other.me)).toMatchObject({ waiting: [], byPerson: [], onTheirOwn: [] })
     expect(await today.todayView(other.me)).toMatchObject({ leads: [], wrote: [], notes: [], cards: 0 })
     expect(JSON.stringify([await notes.notesPage(other.me), await today.todayView(other.me)])).not.toMatch(/Parker|fishing|shop/)
@@ -143,6 +145,17 @@ describe('Today, at the app’s door', () => {
   it('the agent taps Done and the person is gone from Today', async () => {
     expect(await today.done(agent.me, tom)).toEqual({ ok: true })
     expect((await today.todayView(agent.me)).wrote).toEqual([])
+  })
+
+  it('EACH NOTE TO FILE SHOWS ITS OWN FIRST WORDS, NEWEST FIRST, AND A LONG ONE IS CUT AT A WORD (Eric, Dec 3, 2026)', async () => {
+    await notes.addNote(agent.me, { text: 'Olive called about the house on Cedar Street and wants to see it Friday', aboutContactId: null })
+    const mine = await today.todayView(agent.me)
+    expect(mine.notes.map((n) => n.start)).toEqual(['Olive called about the house on Cedar Street…', 'Tom Parker wants a shop'])
+    // The whole note never travels to Today: only its first words.
+    expect(JSON.stringify(mine)).not.toMatch(/Friday/)
+    // A helper, who already reads these notes on the Notes screen, sees the same lines; another agent sees none.
+    expect((await today.todayView(helper.me)).notes.map((n) => n.start)).toEqual(mine.notes.map((n) => n.start))
+    expect((await today.todayView(other.me)).notes.map((n) => n.start)).toEqual(['A note of their own'])
   })
 
   it('her time zone is learned from the agent’s own device, never a helper’s', async () => {
@@ -285,6 +298,12 @@ describe('the words on the screens', () => {
   it('each fact has Yes, No and Change; a fact about nobody she knows offers "Add a new person" or "Keep as a note on its own"', () => {
     const screen = shown('notes/notes-screen.tsx')
     for (const words of ['Yes', 'No', 'Change', 'Add a new person', 'Keep as a note on its own', 'Waiting to be filed', 'Filed, by person', 'Pick a different person', 'Which part of their page']) expect(screen, words).toContain(words)
+  })
+
+  it('under "Notes to file" each line is the note’s first words, with the day and time smaller beneath; no two notes read alike', () => {
+    const screen = shown('today/today-screen.tsx')
+    expect(screen).not.toContain('Your note from')
+    expect(screen).toMatch(/\{n\.start \|\| 'Your note'\}\s*<\/p>\s*<p className="text-sm text-muted-foreground">\s*\{dayLine\(n\.at, view\.timeZone\)\} at \{clockLine\(n\.at, view\.timeZone\)\}/)
   })
 
   it('"Wrote to you" is never headed Waiting or Unanswered, and nothing calls a person or a thread unanswered, ignored or overdue', () => {

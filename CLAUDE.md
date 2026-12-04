@@ -414,6 +414,10 @@ State the server keeps (database pool, ready flag) hangs off one
 - **One list** (`todayList`): new lead alerts, "Wrote to you", notes to
   file, the Build my list count. The Today screen and the morning email
   are both made from it. No AI is in it, so both work at the limit.
+  The Today screen alone adds the first words of each waiting note
+  (`shownNotes`, about eight words), so she can tell one note from
+  another (Eric, Dec 3, 2026). The morning email never does: it is
+  given `todayList` only, which holds no word of any note.
 - **"Wrote to you"**: clients and leads only (business contacts left
   out; looked at again at Build 10), not put away, not "Not a lead",
   who emailed in the last 7 days with no email from her since and no

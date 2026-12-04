@@ -291,7 +291,8 @@ decision alone.
 
 Stage 1 is finished, and Builds 1 to 3 are live and confirmed (Nov 18,
 2026). Builds 4 and 5 were ticked on Nov 28, 2026. Build 5b was ticked
-on Dec 1, 2026. Build 6 is next, with its brief approved. A build is
+on Dec 1, 2026. Build 6 went live on Dec 3, 2026 with both its switches off, and is not
+yet ticked (see "Build 6 status" below). A build is
 ticked only when its "Done when" test
 has passed and its screen page and task pages in `docs/help/` are
 written or updated and the index is current.
@@ -376,13 +377,20 @@ it happens:
 The test leads were removed afterwards with the one-time clean-up
 command, which stays in the code.
 
-**Build 6 status (Dec 2, 2026):** built on the branch
-`build-06-notes-today-morning-email`, with its help pages. Not on main,
-not live, not ticked. Both switches are off (`NOTE_SORTER`,
-`MORNING_EMAIL`). Waiting for Eric: his look at the screens, the Amazon
-SES steps (`docs/plans/build-06-amazon-ses-setup.md`), `npm run
-notes:try` and `npm run guide:try` with his own key, one real morning
-email to his own address, and his go-ahead.
+**Build 6 status (Dec 3, 2026):** on main and live, with both switches
+off (`NOTE_SORTER`, `MORNING_EMAIL`), and `MORNING_EMAIL_ONLY_TO` not
+set. So no AI reads a note and no morning email is sent. The Note
+button, the Notes screen ("File it myself" only, for now) and Today are
+in use. Not ticked: its "Done when" has not passed. The first tester
+has not spoken a note and approved where each fact goes, and no morning
+email has been sent. Still needed, in this order:
+
+1. The two try runs with Eric's own key: `npm run notes:try` and
+   `npm run guide:try`.
+2. The Amazon steps (`docs/plans/build-06-amazon-ses-setup.md`).
+3. One test morning email to Eric alone (`MORNING_EMAIL_ONLY_TO`).
+4. `NOTE_SORTER` switched on.
+5. `MORNING_EMAIL` switched on for everyone.
 
 ## Still needed, from whom, by which build
 

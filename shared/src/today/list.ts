@@ -1,6 +1,7 @@
 // The one list (Build 6): what needs her today, in the order Today shows
 // it. The Today screen and the morning email are both made from what this
-// returns, so they can never disagree. There is no AI in it, so it goes
+// returns, so they can never disagree. The screen alone adds the first
+// words of each waiting note (shownNotes). There is no AI in it, so it goes
 // on working when the month's AI limit is reached. Mail is only read.
 import { and, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
@@ -9,7 +10,7 @@ import { inWorkspace } from '../db/workspace.js'
 import { addressesIn } from '../contacts/store.js'
 import { leadAlerts } from '../leads/answers.js'
 import { cardsWaiting } from '../list/runs.js'
-import { WROTE_DAYS, type TodayList, type WroteRow } from './rules.js'
+import { WROTE_DAYS, noteStart, type ShownNote, type TodayList, type WaitingNote, type WroteRow } from './rules.js'
 
 const NOT_A_LEAD = 'Not a lead'
 
@@ -67,6 +68,19 @@ export async function todayList(db: Db, workspaceId: string, now = new Date()): 
     const notes = await tx.select({ id: note.id, at: note.createdAt }).from(note).where(inArray(note.state, ['sorting', 'asking'])).orderBy(sql`${note.createdAt} desc`).limit(100)
     return { leads: alerts, wrote, notes: notes.map((n) => ({ id: n.id, at: n.at.toISOString() })), cards: await cardsWaiting(tx) }
   })
+}
+
+/**
+ * The waiting notes with their first words, for Today's screen and for
+ * nothing else. The morning email is made from todayList alone, which
+ * holds no word of any note. Read inside the wall, so an id from another
+ * workspace gets no words.
+ */
+export async function shownNotes(db: Db, workspaceId: string, waiting: WaitingNote[]): Promise<ShownNote[]> {
+  if (waiting.length === 0) return []
+  const texts = await inWorkspace(db, workspaceId, (tx) => tx.select({ id: note.id, text: note.text }).from(note).where(inArray(note.id, waiting.map((n) => n.id))))
+  const starts = new Map(texts.map((t) => [t.id, noteStart(t.text)]))
+  return waiting.map((n) => ({ ...n, start: starts.get(n.id) ?? '' }))
 }
 
 /** Done: one tap clears this person from "Wrote to you" for good. They return only if they write again. Nothing in any mailbox changes. */

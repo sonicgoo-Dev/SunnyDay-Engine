@@ -57,10 +57,13 @@ export function TodayScreen({ view }: { view: TodayView }) {
             {TODAY_HEADINGS.notes}
           </h2>
           <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-3">
               {view.notes.map((n) => (
                 <li key={n.id} className="break-words">
-                  Your note from {dayLine(n.at, view.timeZone)} at {clockLine(n.at, view.timeZone)}
+                  <p>{n.start || 'Your note'}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {dayLine(n.at, view.timeZone)} at {clockLine(n.at, view.timeZone)}
+                  </p>
                 </li>
               ))}
             </ul>
